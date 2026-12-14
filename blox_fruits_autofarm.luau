@@ -68,6 +68,10 @@ local Config = {
     AutoSuperhuman    = false,
     AutoStats         = false,
     StatChoice        = "Melee", -- "Melee" | "Sword" | "Gun" | "Blox Fruit" | "Defense"
+    StatTargets       = {Melee = 500, Defense = 500, Sword = 1, Gun = 1, ["Demon Fruit"] = 500},
+    SelectedShopMelee = "Dark Step",
+    SelectedShopSword = "Triple Katana",
+    SelectedShopItem  = "Buso Haki",
     AutoSecondSea     = false,
     AutoThirdSea      = false,
     LegacyRoutine     = "Bartilo", -- "Bartilo" | "Rip Indra" | "Factory" | "Shanks" | "Cake Prince" | "Auto Law" | "Phoenix"
@@ -192,20 +196,32 @@ local function getChar()
 end
 
 local function setAntiGravity(enabled)
-    local _, hrp = getChar()
+    local _, hrp, hum = getChar()
     if not hrp then return end
     local bv = hrp:FindFirstChild("BloxHubAntiGrav")
+    local bg = hrp:FindFirstChild("BloxHubUpright")
     if enabled then
+        if hum then hum.PlatformStand = true end
         if not bv then
             bv = Instance.new("BodyVelocity")
             bv.Name = "BloxHubAntiGrav"
-            bv.MaxForce = Vector3.new(9e9, 9e9, 9e9)
-            bv.P = 1250
+            bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+            bv.P = 2000
             bv.Velocity = Vector3.zero
             bv.Parent = hrp
         end
+        if not bg then
+            bg = Instance.new("BodyGyro")
+            bg.Name = "BloxHubUpright"
+            bg.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+            bg.P = 5000
+            bg.CFrame = CFrame.new(hrp.Position)
+            bg.Parent = hrp
+        end
     else
+        if hum then hum.PlatformStand = false end
         if bv then bv:Destroy() end
+        if bg then bg:Destroy() end
     end
 end
 
@@ -789,11 +805,12 @@ end
 --==============================================================================
 -- CREATE TABS (5 CATEGORIES + CONFIG)
 --==============================================================================
-local tabMain    = createTab("Main / Farming")
-local tabSeaRaid = createTab("Sea Events / Raids")
-local tabPvP     = createTab("PvP / Killing")
-local tabEcon    = createTab("Economy / Items")
-local tabPlayer  = createTab("Player / Utility")
+local tabMain      = createTab("Main / Farming")
+local tabStatsShop = createTab("Stats & Shop")
+local tabSeaRaid   = createTab("Sea Events / Raids")
+local tabPvP       = createTab("PvP / Killing")
+local tabEcon      = createTab("Economy / Items")
+local tabPlayer    = createTab("Player / Utility")
 
 tabMain.Visible = true
 tabButtons["Main / Farming"].BackgroundColor3 = Color3.fromRGB(52, 105, 210)
@@ -811,14 +828,152 @@ addToggle(tabMain, "Bring Mobs (AoE Pull)", "BringMobs")
 addToggle(tabMain, "Auto Haki (Buso)", "AutoHaki")
 addToggle(tabMain, "Auto Ken / Observation Haki", "AutoKenHaki")
 
-addSection(tabMain, "Stats, Sea Unlocks & Legacy")
-addToggle(tabMain, "Auto Stats", "AutoStats")
-addDropdown(tabMain, "Stat Target", {"Melee", "Sword", "Gun", "Blox Fruit", "Defense"}, "StatChoice")
+addSection(tabMain, "2x EXP Codes, Unlocks & Legacy")
+addButton(tabMain, "Apply x2 EXP Codes", function()
+    local Redeem = Remotes:FindFirstChild("Redeem")
+    if not Redeem then notify("2x EXP", "Redeem remote not found."); return end
+    local codes = {
+        "SUB2GAMERROBOT_EXP1", "SUB2FER999", "Enyu_is_Pro", "Magicbus",
+        "JCWK", "Starcodeheo", "Bluxxy", "THEGREATACE", "SUB2NOOBMASTER123",
+        "Sub2Daigrock", "Axiore", "TantaiGaming", "StrawHatMaine",
+        "Sub2OfficialNoobie", "KittGaming", "ENYU_IS_PRO", "Sub2CaptainMaui",
+    }
+    local applied = 0
+    for _, code in ipairs(codes) do
+        local ok, res = pcall(function() return Redeem:InvokeServer(code) end)
+        if ok and res and (string.find(tostring(res), "Success", 1, true) or string.find(tostring(res), "Redeemed", 1, true)) then
+            applied = applied + 1
+        end
+    end
+    notify("2x EXP Codes", "Tried " .. #codes .. " codes (" .. applied .. " newly redeemed).")
+end)
 addToggle(tabMain, "Auto Superhuman / Style Path", "AutoSuperhuman")
 addToggle(tabMain, "Auto Second Sea (Lv.700 Chain)", "AutoSecondSea")
 addToggle(tabMain, "Auto Third Sea (Lv.1500 Chain)", "AutoThirdSea")
 addDropdown(tabMain, "Legacy / Boss Routine", {"Bartilo", "Rip Indra", "Factory", "Shanks", "Cake Prince", "Auto Law", "Phoenix"}, "LegacyRoutine")
 addToggle(tabMain, "Run Legacy / Boss Routine", "RunLegacyRoutine")
+
+-- 1B. STATS & REMOTE SHOP
+addSection(tabStatsShop, "Character Status (Live)")
+local charStatusLbl = Instance.new("TextLabel")
+charStatusLbl.Size = UDim2.new(1, 0, 0, 74)
+charStatusLbl.BackgroundColor3 = Color3.fromRGB(26, 29, 37)
+charStatusLbl.Font = Enum.Font.Code
+charStatusLbl.TextSize = 11
+charStatusLbl.TextColor3 = Color3.fromRGB(185, 235, 200)
+charStatusLbl.TextXAlignment = Enum.TextXAlignment.Left
+charStatusLbl.TextYAlignment = Enum.TextYAlignment.Top
+charStatusLbl.TextWrapped = true
+charStatusLbl.Text = "  Loading character status..."
+charStatusLbl.Parent = tabStatsShop
+Instance.new("UICorner", charStatusLbl).CornerRadius = UDim.new(0, 6)
+
+addSection(tabStatsShop, "Auto Stats (Target Point Cap)")
+addToggle(tabStatsShop, "Auto Apply Stat Points to Targets", "AutoStats")
+for _, statDef in ipairs({
+    {Label = "Target Melee",      Key = "Melee"},
+    {Label = "Target Defense",    Key = "Defense"},
+    {Label = "Target Sword",      Key = "Sword"},
+    {Label = "Target Gun",        Key = "Gun"},
+    {Label = "Target Blox Fruit", Key = "Demon Fruit"},
+}) do
+    local row = Instance.new("Frame")
+    row.Size = UDim2.new(1, 0, 0, 30)
+    row.BackgroundColor3 = Color3.fromRGB(30, 34, 44)
+    row.Parent = tabStatsShop
+    Instance.new("UICorner", row).CornerRadius = UDim.new(0, 6)
+    registerSearch(row, statDef.Label)
+
+    local lbl = Instance.new("TextLabel", row)
+    lbl.Size = UDim2.new(0.55, 0, 1, 0)
+    lbl.Position = UDim2.new(0, 10, 0, 0)
+    lbl.BackgroundTransparency = 1
+    lbl.Font = Enum.Font.Gotham
+    lbl.TextSize = 12
+    lbl.TextColor3 = Color3.fromRGB(230, 234, 242)
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Text = statDef.Label
+
+    local box = Instance.new("TextBox", row)
+    box.Size = UDim2.new(0.4, -10, 0, 22)
+    box.Position = UDim2.new(0.6, 0, 0.5, -11)
+    box.BackgroundColor3 = Color3.fromRGB(22, 25, 33)
+    box.Font = Enum.Font.GothamBold
+    box.TextSize = 12
+    box.TextColor3 = Color3.fromRGB(145, 200, 255)
+    box.Text = tostring(Config.StatTargets[statDef.Key] or 1)
+    box.ClearTextOnFocus = false
+    Instance.new("UICorner", box).CornerRadius = UDim.new(0, 4)
+    box:GetPropertyChangedSignal("Text"):Connect(function()
+        local n = tonumber(box.Text)
+        if n and n >= 1 then Config.StatTargets[statDef.Key] = math.floor(n) end
+    end)
+end
+
+addSection(tabStatsShop, "Remote Shop (Buy Without Traveling)")
+local SHOP_CATALOG = {
+    Melee = {
+        ["Dark Step"]       = {Beli = 150000,  Frags = 0,    Args = {"BuyBlackLeg"}},
+        ["Electric"]        = {Beli = 500000,  Frags = 0,    Args = {"BuyElectro"}},
+        ["Water Kung Fu"]   = {Beli = 750000,  Frags = 0,    Args = {"BuyFishmanKarate"}},
+        ["Dragon Breath"]   = {Beli = 0,       Frags = 1500, Args = {"BlackbeardReward", "DragonClaw", "2"}},
+        ["Superhuman"]      = {Beli = 3000000, Frags = 0,    Args = {"BuySuperhuman"}},
+        ["Death Step"]      = {Beli = 2500000, Frags = 5000, Args = {"BuyDeathStep"}},
+        ["Sharkman Karate"] = {Beli = 2500000, Frags = 5000, Args = {"BuySharkmanKarate"}},
+        ["Electric Claw"]   = {Beli = 3000000, Frags = 5000, Args = {"BuyElectricClaw"}},
+        ["Dragon Talon"]    = {Beli = 3000000, Frags = 5000, Args = {"BuyDragonTalon"}},
+        ["Godhuman"]        = {Beli = 5000000, Frags = 5000, Args = {"BuyGodhuman"}},
+    },
+    Sword = {
+        ["Katana"]            = {Beli = 1000,    Frags = 0, Args = {"BuyItem", "Katana"}},
+        ["Cutlass"]           = {Beli = 1000,    Frags = 0, Args = {"BuyItem", "Cutlass"}},
+        ["Dual Katana"]       = {Beli = 12000,   Frags = 0, Args = {"BuyItem", "Dual Katana"}},
+        ["Iron Mace"]         = {Beli = 25000,   Frags = 0, Args = {"BuyItem", "Iron Mace"}},
+        ["Shark Saw"]         = {Beli = 50000,   Frags = 0, Args = {"BuyItem", "Shark Saw"}},
+        ["Triple Katana"]     = {Beli = 60000,   Frags = 0, Args = {"BuyItem", "Triple Katana"}},
+        ["Pipe"]              = {Beli = 100000,  Frags = 0, Args = {"BuyItem", "Pipe"}},
+        ["Dual-Headed Blade"] = {Beli = 400000,  Frags = 0, Args = {"BuyItem", "Dual-Headed Blade"}},
+        ["Soul Cane"]         = {Beli = 750000,  Frags = 0, Args = {"BuyItem", "Soul Cane"}},
+        ["Bisento"]           = {Beli = 1200000, Frags = 0, Args = {"BuyItem", "Bisento"}},
+        ["True Triple Katana"]= {Beli = 2000000, Frags = 0, Args = {"MysteriousMan", "2"}},
+    },
+    Item = {
+        ["Buso Haki"]         = {Beli = 25000,   Frags = 0,    Args = {"BuyHaki", "Buso"}},
+        ["Geppo"]             = {Beli = 10000,   Frags = 0,    Args = {"BuyHaki", "Geppo"}},
+        ["Soru"]              = {Beli = 100000,  Frags = 0,    Args = {"BuyHaki", "Soru"}},
+        ["Observation Haki"]  = {Beli = 750000,  Frags = 0,    Args = {"KenTalk", "Buy"}},
+        ["Slingshot"]         = {Beli = 5000,    Frags = 0,    Args = {"BuyItem", "Slingshot"}},
+        ["Musket"]            = {Beli = 8000,    Frags = 0,    Args = {"BuyItem", "Musket"}},
+        ["Flintlock"]         = {Beli = 10500,   Frags = 0,    Args = {"BuyItem", "Flintlock"}},
+        ["Refined Slingshot"] = {Beli = 30000,   Frags = 0,    Args = {"BuyItem", "Refined Slingshot"}},
+        ["Refined Flintlock"] = {Beli = 65000,   Frags = 0,    Args = {"BuyItem", "Refined Flintlock"}},
+        ["Cannon"]            = {Beli = 100000,  Frags = 0,    Args = {"BuyItem", "Cannon"}},
+        ["Kabucha"]           = {Beli = 0,       Frags = 1500, Args = {"BlackbeardReward", "Slingshot", "2"}},
+    },
+}
+
+local function tryRemoteBuy(category, itemName)
+    local entry = SHOP_CATALOG[category] and SHOP_CATALOG[category][itemName]
+    if not entry then return end
+    local beli = getDataVal("Beli", 0)
+    local frags = getDataVal("Fragments", 0)
+    if beli < entry.Beli or frags < entry.Frags then
+        local msg = string.format("Not enough funds for %s! Need %d Beli & %d Frags (You have %d Beli, %d Frags).", itemName, entry.Beli, entry.Frags, beli, frags)
+        notify("Insufficient Funds", msg)
+        return
+    end
+    local ok, res = pcall(function() return CommF_:InvokeServer(unpack(entry.Args)) end)
+    notify("Remote Shop", ok and ("Purchased " .. itemName .. " (" .. tostring(res) .. ")") or ("Failed to buy " .. itemName))
+end
+
+addDropdown(tabStatsShop, "Melee Style", {"Dark Step", "Electric", "Water Kung Fu", "Dragon Breath", "Superhuman", "Death Step", "Sharkman Karate", "Electric Claw", "Dragon Talon", "Godhuman"}, "SelectedShopMelee")
+addButton(tabStatsShop, "Buy Selected Melee", function() tryRemoteBuy("Melee", Config.SelectedShopMelee) end)
+
+addDropdown(tabStatsShop, "Sword", {"Katana", "Cutlass", "Dual Katana", "Iron Mace", "Shark Saw", "Triple Katana", "Pipe", "Dual-Headed Blade", "Soul Cane", "Bisento", "True Triple Katana"}, "SelectedShopSword")
+addButton(tabStatsShop, "Buy Selected Sword", function() tryRemoteBuy("Sword", Config.SelectedShopSword) end)
+
+addDropdown(tabStatsShop, "Gun / Haki / Item", {"Buso Haki", "Geppo", "Soru", "Observation Haki", "Slingshot", "Musket", "Flintlock", "Refined Slingshot", "Refined Flintlock", "Cannon", "Kabucha"}, "SelectedShopItem")
+addButton(tabStatsShop, "Buy Selected Item", function() tryRemoteBuy("Item", Config.SelectedShopItem) end)
 
 -- 2. SEA EVENTS / RAIDING
 addSection(tabSeaRaid, "Raids & Awakening")
@@ -945,14 +1100,27 @@ pcall(function()
     end
 end)
 
--- RenderStepped: Status, Steady Hover, Aimbot, Fly, TPWalk, WalkSpeed
+local function getStatLevel(statName)
+    local d = LocalPlayer:FindFirstChild("Data")
+    local stats = d and d:FindFirstChild("Stats")
+    local s = stats and stats:FindFirstChild(statName)
+    local lvl = s and s:FindFirstChild("Level")
+    return (lvl and typeof(lvl.Value) == "number") and lvl.Value or 1
+end
+
+-- RenderStepped: Status, Aimbot, Fly, TPWalk, WalkSpeed
+local lastUIUpdate = 0
 table.insert(connections, RunService.RenderStepped:Connect(function(dt)
     StatusLbl.Text = "Status: " .. statusText
     local _, hrp, hum = getChar()
-    if hrp and steadyHoverPos then
-        hrp.CFrame = CFrame.new(steadyHoverPos)
-        hrp.AssemblyLinearVelocity = Vector3.zero
-        hrp.AssemblyAngularVelocity = Vector3.zero
+    if os.clock() - lastUIUpdate >= 0.25 then
+        lastUIUpdate = os.clock()
+        local hpStr = hum and string.format("%d/%d", math.floor(hum.Health), math.floor(hum.MaxHealth)) or "Dead"
+        charStatusLbl.Text = string.format(
+            "  Lv.%d | HP: %s | Beli: %d | Frags: %d | Pts: %d\n  Melee: %d | Def: %d | Sword: %d | Gun: %d | Fruit: %d",
+            getDataVal("Level", 1), hpStr, getDataVal("Beli", 0), getDataVal("Fragments", 0), getDataVal("Points", 0),
+            getStatLevel("Melee"), getStatLevel("Defense"), getStatLevel("Sword"), getStatLevel("Gun"), getStatLevel("Demon Fruit")
+        )
     end
     if hum and Config.WalkSpeed ~= 16 then
         hum.WalkSpeed = Config.WalkSpeed
@@ -977,6 +1145,19 @@ table.insert(connections, RunService.RenderStepped:Connect(function(dt)
     end
 end))
 
+-- Heartbeat: Smooth Physics-Step Steady Hover (zero camera/screen jitter)
+table.insert(connections, RunService.Heartbeat:Connect(function()
+    if not steadyHoverPos then return end
+    local _, hrp = getChar()
+    if hrp then
+        if (hrp.Position - steadyHoverPos).Magnitude > 0.35 then
+            hrp.CFrame = CFrame.new(steadyHoverPos)
+        end
+        hrp.AssemblyLinearVelocity = Vector3.zero
+        hrp.AssemblyAngularVelocity = Vector3.zero
+    end
+end))
+
 -- Stepped: Noclip
 table.insert(connections, RunService.Stepped:Connect(function()
     local needNoclip = Config.NoclipEnabled or Config.AutoFarmLevel or Config.AutoRaid or Config.AutoBounty or Config.AutoSeaBeast
@@ -984,7 +1165,6 @@ table.insert(connections, RunService.Stepped:Connect(function()
     local char, hrp = getChar()
     if char and hrp then
         for _, p in ipairs(char:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide = false end end
-        if not Config.FlyEnabled then hrp.Velocity = Vector3.zero end
     end
 end))
 
@@ -998,8 +1178,17 @@ task.spawn(function()
             if Config.AutoStats then
                 local pts = getDataVal("Points", 0)
                 if pts > 0 then
-                    local key = (Config.StatChoice == "Blox Fruit") and "Demon Fruit" or Config.StatChoice
-                    pcall(function() CommF_:InvokeServer("AddPoint", key, math.min(pts, 3)) end)
+                    for _, statName in ipairs({"Melee", "Defense", "Sword", "Gun", "Demon Fruit"}) do
+                        local cur = getStatLevel(statName)
+                        local tgt = Config.StatTargets[statName] or 1
+                        if cur < tgt then
+                            local addAmt = math.min(pts, tgt - cur, 5)
+                            if addAmt > 0 then
+                                pcall(function() CommF_:InvokeServer("AddPoint", statName, addAmt) end)
+                                break
+                            end
+                        end
+                    end
                 end
             end
 
