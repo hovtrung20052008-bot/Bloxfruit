@@ -159,6 +159,7 @@ local detectedRegion = GameData.PlaceToRegion[game.PlaceId] or 1
 local alive = true
 local activeTween = nil
 local lastTweenPos = nil
+local steadyHoverPos = nil
 local acceptedQuestKey = nil
 local connections = {}
 local toggleRefreshers = {}
@@ -190,30 +191,61 @@ local function getChar()
     return char, hrp, hum
 end
 
+local function setAntiGravity(enabled)
+    local _, hrp = getChar()
+    if not hrp then return end
+    local bv = hrp:FindFirstChild("BloxHubAntiGrav")
+    if enabled then
+        if not bv then
+            bv = Instance.new("BodyVelocity")
+            bv.Name = "BloxHubAntiGrav"
+            bv.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+            bv.P = 1250
+            bv.Velocity = Vector3.zero
+            bv.Parent = hrp
+        end
+    else
+        if bv then bv:Destroy() end
+    end
+end
+
 local function stopTween()
     if activeTween then
         pcall(function() activeTween:Cancel() end)
         activeTween = nil
     end
     lastTweenPos = nil
+    steadyHoverPos = nil
+    setAntiGravity(false)
 end
 
 local function tweenTo(cf)
     local _, hrp = getChar()
     if not hrp then return false end
-    local d = (hrp.Position - cf.Position).Magnitude
-    if d <= 12 then
-        stopTween()
-        hrp.CFrame = cf
+    setAntiGravity(true)
+    local targetPos = cf.Position
+    local uprightCF = CFrame.new(targetPos)
+    local d = (hrp.Position - targetPos).Magnitude
+    if d <= 20 then
+        if activeTween then
+            pcall(function() activeTween:Cancel() end)
+            activeTween = nil
+        end
+        lastTweenPos = nil
+        steadyHoverPos = targetPos
+        hrp.CFrame = uprightCF
+        hrp.AssemblyLinearVelocity = Vector3.zero
+        hrp.AssemblyAngularVelocity = Vector3.zero
         return true
     end
-    if activeTween and activeTween.PlaybackState == Enum.PlaybackState.Playing and lastTweenPos and (lastTweenPos - cf.Position).Magnitude < 16 then
+    steadyHoverPos = nil
+    if activeTween and activeTween.PlaybackState == Enum.PlaybackState.Playing and lastTweenPos and (lastTweenPos - targetPos).Magnitude < 16 then
         return false
     end
     local dur = math.max(0.05, d / Config.TweenSpeed)
-    stopTween()
-    lastTweenPos = cf.Position
-    activeTween = TweenService:Create(hrp, TweenInfo.new(dur, Enum.EasingStyle.Linear), {CFrame = cf})
+    if activeTween then pcall(function() activeTween:Cancel() end) end
+    lastTweenPos = targetPos
+    activeTween = TweenService:Create(hrp, TweenInfo.new(dur, Enum.EasingStyle.Linear), {CFrame = uprightCF})
     activeTween:Play()
     return false
 end
@@ -253,12 +285,12 @@ local function equipWeapon(weaponOverride)
     if not char or not hum then return nil end
     local tip = WEAPON_TIPS[weaponOverride or Config.FarmWeapon] or "Melee"
     for _, t in ipairs(char:GetChildren()) do
-        if t:IsA("Tool") and (t.ToolTip == tip or (tip == "Melee" and t.ToolTip == "")) then return t end
+        if t:IsA("Tool") and t.ToolTip == tip then return t end
     end
     local bp = LocalPlayer:FindFirstChild("Backpack")
     if bp then
         for _, t in ipairs(bp:GetChildren()) do
-            if t:IsA("Tool") and (t.ToolTip == tip or (tip == "Melee" and t.ToolTip == "")) then
+            if t:IsA("Tool") and t.ToolTip == tip then
                 hum:EquipTool(t)
                 return t
             end
@@ -770,6 +802,7 @@ tabButtons["Main / Farming"].TextColor3 = Color3.fromRGB(255, 255, 255)
 -- 1. MAIN / FARMING
 addSection(tabMain, "Farming & Weapon Selection")
 addDropdown(tabMain, "Farm Selection", {"Melee", "Sword", "Gun", "Devil Fruit"}, "FarmWeapon")
+addSlider(tabMain, "Farm Height (Studs)", 5, 60, "FarmHeight")
 addSlider(tabMain, "Fruit Finish HP % (Non-Melee)", 5, 60, "FruitFinishHPPercent")
 addToggle(tabMain, "Auto Farm Level (Lv.1 -> Max)", "AutoFarmLevel")
 addToggle(tabMain, "Fast Attack (Client M1/Skill)", "FastAttack")
@@ -912,10 +945,15 @@ pcall(function()
     end
 end)
 
--- RenderStepped: Status, Aimbot, Fly, TPWalk, WalkSpeed
+-- RenderStepped: Status, Steady Hover, Aimbot, Fly, TPWalk, WalkSpeed
 table.insert(connections, RunService.RenderStepped:Connect(function(dt)
     StatusLbl.Text = "Status: " .. statusText
     local _, hrp, hum = getChar()
+    if hrp and steadyHoverPos then
+        hrp.CFrame = CFrame.new(steadyHoverPos)
+        hrp.AssemblyLinearVelocity = Vector3.zero
+        hrp.AssemblyAngularVelocity = Vector3.zero
+    end
     if hum and Config.WalkSpeed ~= 16 then
         hum.WalkSpeed = Config.WalkSpeed
     end
