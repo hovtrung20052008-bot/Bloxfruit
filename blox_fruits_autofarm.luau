@@ -1,11 +1,13 @@
 -- blox_fruits_autofarm.luau
--- Cleanly rebuilt 7-tab Blox Fruits Hub for Potassium (v2.7.2+)
+-- Blox Fruits Hub: Main/Farming, Sea Events/Raiding, PvP/Killing, Economy/Items, Player/Utility + Config System
+-- Designed for Potassium (v2.7.2+)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local CoreGui = game:GetService("CoreGui")
+local HttpService = game:GetService("HttpService")
 local TeleportService = game:GetService("TeleportService")
 local VirtualInputManager = game:GetService("VirtualInputManager")
 local VirtualUser = game:GetService("VirtualUser")
@@ -39,7 +41,7 @@ do
             PlaceToRegion = {[2753915549] = 1, [127888232241302] = 1, [4442272183] = 2, [7449423635] = 3},
             Quests = {}, Islands = {[1] = {}, [2] = {}, [3] = {}},
             Raids = {Chips = {"Flame", "Ice", "Light", "Magma", "Buddha", "Dough"}},
-            StoryGates = {}, RaceTrials = {}, StyleUnlocks = {}, ItemUnlocks = {}, SeaEventsData = {},
+            StoryGates = {}, StyleUnlocks = {}, ItemUnlocks = {}, SeaEventsData = {},
         }
     end
 end
@@ -49,94 +51,115 @@ if getgenv()._BloxHubCleanup then
 end
 
 --==============================================================================
--- CONFIG
+-- CONFIG & SAVE/LOAD SYSTEM
 --==============================================================================
+local CONFIG_FILE = "bloxfruit_hub_config.json"
+
 local Config = {
     -- Main / Farming
-    SeaSelector      = "Automatic",      -- "Automatic" | "Sea 1" | "Sea 2" | "Sea 3"
-    WeaponSelector   = "Fighting Style", -- "Fighting Style" | "Sword" | "Gun" | "Ability"
-    AutoFarmLevel    = false,
-    AutoFarmNearest  = false,
-    AutoFarmHolds    = false,
-    FastAttack       = true,
-    BringMob         = true,
-    BringRange       = 260,
-    TweenSpeed       = 300,
-    FarmHeight       = 15,
-    MaxLevel         = 2650,
-    AutoSecondSea    = false,
-    AutoThirdSea     = false,
-    AutoSuperhuman   = false,
-    AutoMirageIsland = false,
-    SelectedUnlock   = "Saber",
-    RunUnlock        = false,
-    SelectedRace     = "Human",
-    RunRaceV4        = false,
-    AutoBoneHCI      = false,
-    AutoEliteHunter  = false,
-    AutoPlayerKiller = false,
-    AutoCakePrince   = false,
-    AutoDoughKing    = false,
-    AutoRipIndra     = false,
+    AutoFarmLevel     = false,
+    FarmWeapon        = "Melee", -- "Melee" | "Sword" | "Gun" | "Devil Fruit"
+    FastAttack        = true,
+    AutoQuest         = true,
+    BringMobs         = true,
+    BringRange        = 260,
+    AutoHaki          = true,
+    AutoKenHaki       = false,
+    AutoSuperhuman    = false,
+    AutoStats         = false,
+    StatChoice        = "Melee", -- "Melee" | "Sword" | "Gun" | "Blox Fruit" | "Defense"
+    AutoSecondSea     = false,
+    AutoThirdSea      = false,
+    LegacyRoutine     = "Bartilo", -- "Bartilo" | "Rip Indra" | "Factory" | "Shanks" | "Cake Prince" | "Auto Law" | "Phoenix"
+    RunLegacyRoutine  = false,
+    TweenSpeed        = 300,
+    FarmHeight        = 15,
+    MaxLevel          = 2650,
 
-    -- Fruits
-    FruitSniper      = false,
-    AutoEatFruit     = false,
-    AutoBuyFruit     = false,
-    AutoStoreFruit   = false,
-    TrashBadFruits   = false,
-    AutoFactoryFarm  = false,
-    FruitWhitelist   = {"Kitsune", "Dragon", "Leopard", "Dough", "Venom", "Spirit", "Buddha", "Magma", "Light"},
+    -- Sea Events / Raiding
+    SelectedRaid      = "Flame",
+    AutoRaid          = false,
+    AutoFarmFactory   = false,
+    AutoCakePrince    = false,
+    AutoSeaBeast      = false,
+    AutoTerrorshark   = false,
+    AutoShipRaid      = false,
+    AutoLeviathan     = false,
+    AutoMirageAzure   = false,
 
-    -- Sea / 3rd Sea Events
-    AutoSeaBeast     = false,
-    AutoShipRaid     = false,
-    AutoLeviathan    = false,
-    AutoPiranhaAvoid = false,
-    DangerThreshold  = 4,
-    SeaEventNotifier = false,
-    AutoCaveTrial    = false,
+    -- PvP / Killing
+    AutoBounty        = false,
+    BountyHop         = false,
+    SkipFriends       = true,
+    KillAura          = false,
+    KillAuraRange     = 75,
+    AutoEliteHunter   = false,
+    AutoPlayerHunter  = false,
+    AimbotSilentAim   = false,
+    AttackThroughWalls= false,
 
-    -- Raids
-    SelectedRaid     = "Flame",
-    AutoBuyChip      = false,
-    AutoJoinRaid     = false,
-    AutoClearRaid    = false,
-    AutoAwaken       = false,
-    AutoNextRaid     = false,
-    AutoLaw          = false,
+    -- Economy / Items
+    FruitSniper       = false,
+    SniperTargetFruit = "Dough",
+    AutoEatFruit      = false,
+    AutoStoreFruit    = false,
+    AutoBuyItems      = false,
+    AutoBuyStyles     = false,
+    BuyRandomFruit    = false,
+    DeleteRandomFruit = false,
 
-    -- Player / Visual
-    ESPPlayers       = false,
-    ESPFruits        = false,
-    ESPSeaEvents     = false,
-    Aimlock          = false,
-    InfiniteAbility  = false,
-    RemoteSpy        = false,
-    HPBars           = false,
-    AntiAFK          = true,
-    AutoRejoin       = true,
-
-    -- Items / Misc
-    AutoFarmMastery  = false,
-    TargetMastery    = 300,
-    AutoStats        = false,
-    StatPreset       = "Melee",
-    AutoAura         = true,
-    AutoBuyTools     = false,
-    AutoQuestAll     = false,
-    AutoFullMaps     = false,
-    FPSBoost         = false,
-    HideUIKey        = "RightShift",
+    -- Player / Utility
+    InfiniteJump      = false,
+    FlyEnabled        = false,
+    FlySpeed          = 80,
+    NoclipEnabled     = false,
+    WalkSpeed         = 16,
+    TPWalkSpeed       = 0,
+    ESPPlayers        = false,
+    ESPNPCs           = false,
+    ESPFruits         = false,
+    ESPChests         = false,
+    MinServerPlayers  = 2,
+    AutoRejoin        = true,
+    AutoHopOnBlocked  = false,
+    RemoteSpy         = false,
+    FPSBoost          = false,
+    AntiAFK           = true,
+    HideUIKey         = "RightShift",
 }
 getgenv().BloxHubConfig = Config
+
+local function saveConfig()
+    if type(writefile) ~= "function" then return false end
+    local ok = pcall(function()
+        writefile(CONFIG_FILE, HttpService:JSONEncode(Config))
+    end)
+    return ok
+end
+
+local function loadConfig()
+    if type(isfile) ~= "function" or type(readfile) ~= "function" then return false end
+    if not isfile(CONFIG_FILE) then return false end
+    local ok, decoded = pcall(function()
+        return HttpService:JSONDecode(readfile(CONFIG_FILE))
+    end)
+    if ok and type(decoded) == "table" then
+        for k, v in pairs(decoded) do
+            if Config[k] ~= nil then Config[k] = v end
+        end
+        return true
+    end
+    return false
+end
+
+loadConfig()
 
 local detectedRegion = GameData.PlaceToRegion[game.PlaceId] or 1
 local alive = true
 local activeTween = nil
 local connections = {}
 local toggleRefreshers = {}
-local espObjects = {}
+local espHighlights = {}
 local statusText = "Idle"
 
 local function notify(title, msg)
@@ -147,15 +170,8 @@ local function notify(title, msg)
 end
 
 --==============================================================================
--- CORE HELPERS
+-- HELPERS
 --==============================================================================
-local function getTargetSea()
-    if Config.SeaSelector == "Sea 1" then return 1 end
-    if Config.SeaSelector == "Sea 2" then return 2 end
-    if Config.SeaSelector == "Sea 3" then return 3 end
-    return detectedRegion
-end
-
 local function getDataVal(name, default)
     local d = LocalPlayer:FindFirstChild("Data")
     local v = d and d:FindFirstChild(name)
@@ -182,10 +198,7 @@ local function tweenTo(cf)
     local _, hrp = getChar()
     if not hrp then return false end
     local d = (hrp.Position - cf.Position).Magnitude
-    if d <= 6 then
-        hrp.CFrame = cf
-        return true
-    end
+    if d <= 6 then hrp.CFrame = cf; return true end
     local dur = math.max(0.05, d / Config.TweenSpeed)
     stopTween()
     activeTween = TweenService:Create(hrp, TweenInfo.new(dur, Enum.EasingStyle.Linear), {CFrame = cf})
@@ -194,25 +207,18 @@ local function tweenTo(cf)
 end
 
 local WEAPON_TIPS = {
-    ["Fighting Style"] = "Melee",
-    ["Sword"]          = "Sword",
-    ["Gun"]            = "Gun",
-    ["Ability"]        = "Blox Fruit",
+    ["Melee"]       = "Melee",
+    ["Sword"]       = "Sword",
+    ["Gun"]         = "Gun",
+    ["Devil Fruit"] = "Blox Fruit",
 }
-
-local function getToolMastery(tool)
-    local m = tool and (tool:FindFirstChild("Level") or tool:FindFirstChild("Mastery"))
-    return (m and typeof(m.Value) == "number") and m.Value or 0
-end
 
 local function equipWeapon()
     local char, _, hum = getChar()
     if not char or not hum then return nil end
-    local tip = WEAPON_TIPS[Config.WeaponSelector] or "Melee"
+    local tip = WEAPON_TIPS[Config.FarmWeapon] or "Melee"
     for _, t in ipairs(char:GetChildren()) do
-        if t:IsA("Tool") and (t.ToolTip == tip or (tip == "Melee" and t.ToolTip == "")) then
-            return t
-        end
+        if t:IsA("Tool") and (t.ToolTip == tip or (tip == "Melee" and t.ToolTip == "")) then return t end
     end
     local bp = LocalPlayer:FindFirstChild("Backpack")
     if bp then
@@ -226,48 +232,44 @@ local function equipWeapon()
     return char:FindFirstChildOfClass("Tool")
 end
 
-local lastAura = 0
-local function ensureAura()
-    if not Config.AutoAura or os.clock() - lastAura < 5 then return end
+local lastHaki = 0
+local function ensureHaki()
+    if not Config.AutoHaki or os.clock() - lastHaki < 5 then return end
+    lastHaki = os.clock()
     local char = LocalPlayer.Character
     if char and not char:FindFirstChild("HasBuso") then
-        lastAura = os.clock()
         pcall(function() CommF_:InvokeServer("Buso") end)
     end
-end
-
-local lastHold = 0
-local function useHolds()
-    if not (Config.AutoFarmHolds or Config.WeaponSelector == "Ability") then return end
-    if os.clock() - lastHold < 1.8 then return end
-    lastHold = os.clock()
-    for _, key in ipairs({"Z", "X", "C", "V"}) do
+    if Config.AutoKenHaki then
         pcall(function()
-            local kc = Enum.KeyCode[key]
-            VirtualInputManager:SendKeyEvent(true, kc, false, game)
+            VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.E, false, game)
             task.wait(0.05)
-            VirtualInputManager:SendKeyEvent(false, kc, false, game)
+            VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.E, false, game)
         end)
-        break
     end
 end
 
-local function attackMob(mob)
+local function attackTarget(mob)
     if not mob or not mob.Parent then return end
     local mHrp = mob:FindFirstChild("HumanoidRootPart") or mob.PrimaryPart
     if not mHrp then return end
     local tool = equipWeapon()
-    ensureAura()
-    useHolds()
+    ensureHaki()
 
-    if Config.FastAttack and RegisterAttack and RegisterHit and Config.WeaponSelector ~= "Gun" then
+    if Config.AttackThroughWalls then
+        mHrp.Size = Vector3.new(28, 28, 28)
+        mHrp.Transparency = 0.7
+        mHrp.CanCollide = false
+    end
+
+    if Config.FastAttack and RegisterAttack and RegisterHit and Config.FarmWeapon ~= "Gun" then
         local hits = {}
         local enemies = workspace:FindFirstChild("Enemies")
         if enemies then
             for _, e in ipairs(enemies:GetChildren()) do
                 local eHrp = e:FindFirstChild("HumanoidRootPart")
                 local eHum = e:FindFirstChildOfClass("Humanoid")
-                if eHrp and eHum and eHum.Health > 0 and (eHrp.Position - mHrp.Position).Magnitude <= 65 then
+                if eHrp and eHum and eHum.Health > 0 and (eHrp.Position - mHrp.Position).Magnitude <= Config.KillAuraRange then
                     table.insert(hits, {e, eHrp})
                 end
             end
@@ -284,7 +286,7 @@ local function attackMob(mob)
 end
 
 local function bringMobs(mobName, anchorPos)
-    if not Config.BringMob then return end
+    if not Config.BringMobs then return end
     local enemies = workspace:FindFirstChild("Enemies")
     if not enemies then return end
     for _, e in ipairs(enemies:GetChildren()) do
@@ -320,52 +322,24 @@ local function findNearestEnemy(mobName)
     return best
 end
 
-local function getActiveQuest()
-    local pg = LocalPlayer:FindFirstChild("PlayerGui")
-    local main = pg and pg:FindFirstChild("Main")
-    local qf = main and main:FindFirstChild("Quest")
-    if not qf or not qf.Visible then return false, "" end
-    local c = qf:FindFirstChild("Container")
-    local t = c and c:FindFirstChild("QuestTitle")
-    local l = t and t:FindFirstChild("Title")
-    return true, (l and l.Text or "")
-end
-
-local function ensureQuest(q)
-    local vis, txt = getActiveQuest()
-    if vis and string.find(txt, q.Mob, 1, true) then
-        return true
-    end
-    if vis then
-        pcall(function() CommF_:InvokeServer("AbandonQuest") end)
-        task.wait(0.2)
-    end
-    local _, hrp = getChar()
-    if not hrp then return false end
-    statusText = "Quest NPC: " .. q.Mob
-    if (hrp.Position - q.NPC).Magnitude > 14 then
-        tweenTo(CFrame.new(q.NPC + Vector3.new(0, 4, 0)))
-        return false
-    end
-    stopTween()
-    pcall(function() CommF_:InvokeServer("StartQuest", q.Quest, q.Level) end)
-    task.wait(0.3)
-    return true
-end
-
-local function selectQuest(lvl, sea)
-    local best = nil
-    for _, q in ipairs(GameData.Quests) do
-        if q.Region == sea and lvl >= q.Min then
-            if not best or q.Min > best.Min then best = q end
+local function serverHop(minPlayers)
+    local ok, res = pcall(function()
+        return HttpService:JSONDecode(game:HttpGet("https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=50"))
+    end)
+    if ok and res and res.data then
+        for _, srv in ipairs(res.data) do
+            if srv.id ~= game.JobId and srv.playing >= (minPlayers or 1) and srv.playing < srv.maxPlayers then
+                TeleportService:TeleportToPlaceInstance(game.PlaceId, srv.id, LocalPlayer)
+                return
+            end
         end
     end
-    return best
+    TeleportService:Teleport(game.PlaceId, LocalPlayer)
 end
 
 local function stopAll(reason)
     for k, v in pairs(Config) do
-        if type(v) == "boolean" and k ~= "FastAttack" and k ~= "BringMob" and k ~= "AntiAFK" and k ~= "AutoRejoin" and k ~= "AutoAura" then
+        if type(v) == "boolean" and k ~= "FastAttack" and k ~= "BringMobs" and k ~= "AutoQuest" and k ~= "AutoHaki" and k ~= "AntiAFK" and k ~= "AutoRejoin" and k ~= "SkipFriends" then
             Config[k] = false
         end
     end
@@ -375,17 +349,20 @@ local function stopAll(reason)
 end
 
 --==============================================================================
--- UI (7 TABS)
+-- UI LIBRARY (TABS, SEARCH BAR, SLIDERS, TOGGLES, DROPDOWNS)
 --==============================================================================
 local guiParent = (type(gethui) == "function" and gethui()) or CoreGui
+local oldGui = guiParent:FindFirstChild("BloxFruitOmniHub")
+if oldGui then oldGui:Destroy() end
+
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "BloxFruitOmniHub"
 ScreenGui.ResetOnSpawn = false
 ScreenGui.Parent = guiParent
 
 local MainFrame = Instance.new("Frame")
-MainFrame.Size = UDim2.new(0, 690, 0, 470)
-MainFrame.Position = UDim2.new(0.5, -345, 0.5, -235)
+MainFrame.Size = UDim2.new(0, 700, 0, 480)
+MainFrame.Position = UDim2.new(0.5, -350, 0.5, -240)
 MainFrame.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
 MainFrame.BorderSizePixel = 0
 MainFrame.Active = true
@@ -401,19 +378,32 @@ TopBar.Parent = MainFrame
 Instance.new("UICorner", TopBar).CornerRadius = UDim.new(0, 10)
 
 local TitleLbl = Instance.new("TextLabel")
-TitleLbl.Size = UDim2.new(0, 210, 1, 0)
+TitleLbl.Size = UDim2.new(0, 195, 1, 0)
 TitleLbl.Position = UDim2.new(0, 12, 0, 0)
 TitleLbl.BackgroundTransparency = 1
 TitleLbl.Font = Enum.Font.GothamBold
 TitleLbl.TextSize = 14
 TitleLbl.TextColor3 = Color3.fromRGB(240, 244, 252)
 TitleLbl.TextXAlignment = Enum.TextXAlignment.Left
-TitleLbl.Text = "Bloxfruit Hub  |  Sea " .. tostring(detectedRegion)
+TitleLbl.Text = "Bloxfruit Hub | Sea " .. tostring(detectedRegion)
 TitleLbl.Parent = TopBar
 
+local SearchBox = Instance.new("TextBox")
+SearchBox.Size = UDim2.new(0, 150, 0, 26)
+SearchBox.Position = UDim2.new(0, 210, 0, 7)
+SearchBox.BackgroundColor3 = Color3.fromRGB(32, 36, 48)
+SearchBox.Font = Enum.Font.Gotham
+SearchBox.TextSize = 11
+SearchBox.TextColor3 = Color3.fromRGB(235, 240, 248)
+SearchBox.PlaceholderText = "Search controls..."
+SearchBox.Text = ""
+SearchBox.ClearTextOnFocus = false
+SearchBox.Parent = TopBar
+Instance.new("UICorner", SearchBox).CornerRadius = UDim.new(0, 6)
+
 local StatusLbl = Instance.new("TextLabel")
-StatusLbl.Size = UDim2.new(1, -345, 1, 0)
-StatusLbl.Position = UDim2.new(0, 215, 0, 0)
+StatusLbl.Size = UDim2.new(1, -485, 1, 0)
+StatusLbl.Position = UDim2.new(0, 366, 0, 0)
 StatusLbl.BackgroundTransparency = 1
 StatusLbl.Font = Enum.Font.Gotham
 StatusLbl.TextSize = 11
@@ -447,7 +437,7 @@ MinBtn.Parent = TopBar
 Instance.new("UICorner", MinBtn).CornerRadius = UDim.new(0, 6)
 
 local TabSidebar = Instance.new("ScrollingFrame")
-TabSidebar.Size = UDim2.new(0, 155, 1, -50)
+TabSidebar.Size = UDim2.new(0, 162, 1, -50)
 TabSidebar.Position = UDim2.new(0, 8, 0, 44)
 TabSidebar.BackgroundColor3 = Color3.fromRGB(22, 25, 33)
 TabSidebar.BorderSizePixel = 0
@@ -461,8 +451,8 @@ local sp = Instance.new("UIPadding", TabSidebar)
 sp.PaddingTop = UDim.new(0, 6); sp.PaddingLeft = UDim.new(0, 6); sp.PaddingRight = UDim.new(0, 6)
 
 local ContentHolder = Instance.new("Frame")
-ContentHolder.Size = UDim2.new(1, -177, 1, -50)
-ContentHolder.Position = UDim2.new(0, 169, 0, 44)
+ContentHolder.Size = UDim2.new(1, -184, 1, -50)
+ContentHolder.Position = UDim2.new(0, 176, 0, 44)
 ContentHolder.BackgroundColor3 = Color3.fromRGB(21, 23, 30)
 ContentHolder.BorderSizePixel = 0
 ContentHolder.Parent = MainFrame
@@ -473,11 +463,22 @@ MinBtn.MouseButton1Click:Connect(function()
     minimized = not minimized
     TabSidebar.Visible = not minimized
     ContentHolder.Visible = not minimized
-    MainFrame.Size = minimized and UDim2.new(0, 690, 0, 40) or UDim2.new(0, 690, 0, 470)
+    MainFrame.Size = minimized and UDim2.new(0, 700, 0, 40) or UDim2.new(0, 700, 0, 480)
     MinBtn.Text = minimized and "+" or "-"
 end)
 
-local tabs, tabButtons = {}, {}
+local tabs, tabButtons, searchableItems = {}, {}, {}
+local function registerSearch(widget, text)
+    table.insert(searchableItems, {widget = widget, text = string.lower(text)})
+end
+
+SearchBox:GetPropertyChangedSignal("Text"):Connect(function()
+    local q = string.lower(SearchBox.Text)
+    for _, item in ipairs(searchableItems) do
+        item.widget.Visible = (q == "" or string.find(item.text, q, 1, true) ~= nil)
+    end
+end)
+
 local function createTab(name)
     local btn = Instance.new("TextButton")
     btn.Size = UDim2.new(1, 0, 0, 32)
@@ -562,6 +563,7 @@ local function addToggle(parent, text, key, cb)
     end
     refresh()
     table.insert(toggleRefreshers, refresh)
+    registerSearch(row, text)
 
     row.MouseButton1Click:Connect(function()
         Config[key] = not Config[key]
@@ -572,24 +574,86 @@ local function addToggle(parent, text, key, cb)
     return row
 end
 
-local function addCycle(parent, label, options, defaultVal, cb)
+local function addDropdown(parent, label, options, key, cb)
     local idx = 1
-    for i, v in ipairs(options) do if v == defaultVal then idx = i break end end
+    for i, v in ipairs(options) do if v == Config[key] then idx = i break end end
     local btn = Instance.new("TextButton")
     btn.Size = UDim2.new(1, 0, 0, 30)
     btn.BackgroundColor3 = Color3.fromRGB(34, 38, 50)
     btn.Font = Enum.Font.Gotham
     btn.TextSize = 12
     btn.TextColor3 = Color3.fromRGB(228, 232, 240)
-    btn.Text = label .. ": " .. tostring(options[idx])
+    btn.Text = label .. ": " .. tostring(options[idx]) .. "  [v]"
     btn.Parent = parent
     Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+    registerSearch(btn, label)
+
+    local function refresh()
+        btn.Text = label .. ": " .. tostring(Config[key]) .. "  [v]"
+    end
+    table.insert(toggleRefreshers, refresh)
+
     btn.MouseButton1Click:Connect(function()
         idx = (idx % #options) + 1
-        btn.Text = label .. ": " .. tostring(options[idx])
-        cb(options[idx])
+        Config[key] = options[idx]
+        refresh()
+        if cb then cb(options[idx]) end
     end)
     return btn
+end
+
+local function addSlider(parent, label, minV, maxV, key, cb)
+    local holder = Instance.new("Frame")
+    holder.Size = UDim2.new(1, 0, 0, 42)
+    holder.BackgroundColor3 = Color3.fromRGB(30, 34, 44)
+    holder.Parent = parent
+    Instance.new("UICorner", holder).CornerRadius = UDim.new(0, 6)
+    registerSearch(holder, label)
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, -20, 0, 18)
+    lbl.Position = UDim2.new(0, 10, 0, 2)
+    lbl.BackgroundTransparency = 1
+    lbl.Font = Enum.Font.Gotham
+    lbl.TextSize = 11
+    lbl.TextColor3 = Color3.fromRGB(230, 234, 242)
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Text = label .. ": " .. tostring(Config[key])
+    lbl.Parent = holder
+
+    local track = Instance.new("Frame")
+    track.Size = UDim2.new(1, -20, 0, 8)
+    track.Position = UDim2.new(0, 10, 0, 26)
+    track.BackgroundColor3 = Color3.fromRGB(52, 58, 74)
+    track.Parent = holder
+    Instance.new("UICorner", track).CornerRadius = UDim.new(0, 4)
+
+    local fill = Instance.new("Frame")
+    fill.Size = UDim2.new(math.clamp((Config[key] - minV) / (maxV - minV), 0, 1), 0, 1, 0)
+    fill.BackgroundColor3 = Color3.fromRGB(52, 135, 235)
+    fill.Parent = track
+    Instance.new("UICorner", fill).CornerRadius = UDim.new(0, 4)
+
+    local dragging = false
+    local function setX(x)
+        local rel = math.clamp((x - track.AbsolutePosition.X) / math.max(1, track.AbsoluteSize.X), 0, 1)
+        local val = math.floor(minV + rel * (maxV - minV) + 0.5)
+        Config[key] = val
+        fill.Size = UDim2.new(rel, 0, 1, 0)
+        lbl.Text = label .. ": " .. tostring(val)
+        if cb then cb(val) end
+    end
+
+    track.InputBegan:Connect(function(inp)
+        if inp.UserInputType == Enum.UserInputType.MouseButton1 then dragging = true; setX(inp.Position.X) end
+    end)
+    table.insert(connections, UserInputService.InputChanged:Connect(function(inp)
+        if dragging and inp.UserInputType == Enum.UserInputType.MouseMovement then setX(inp.Position.X) end
+    end))
+    table.insert(connections, UserInputService.InputEnded:Connect(function(inp)
+        if inp.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end
+    end))
+    return holder
 end
 
 local function addButton(parent, text, cb)
@@ -602,183 +666,132 @@ local function addButton(parent, text, cb)
     btn.Text = text
     btn.Parent = parent
     Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+    registerSearch(btn, text)
     btn.MouseButton1Click:Connect(cb)
     return btn
 end
 
-local function addInput(parent, placeholder, defaultText, onChanged)
-    local box = Instance.new("TextBox")
-    box.Size = UDim2.new(1, 0, 0, 28)
-    box.BackgroundColor3 = Color3.fromRGB(28, 31, 40)
-    box.Font = Enum.Font.Gotham
-    box.TextSize = 12
-    box.TextColor3 = Color3.fromRGB(235, 240, 245)
-    box.PlaceholderText = placeholder
-    box.Text = defaultText or ""
-    box.ClearTextOnFocus = false
-    box.Parent = parent
-    Instance.new("UICorner", box).CornerRadius = UDim.new(0, 6)
-    box:GetPropertyChangedSignal("Text"):Connect(function()
-        if onChanged then onChanged(box.Text) end
-    end)
-    return box
-end
-
 --==============================================================================
--- POPULATE TABS
+-- CREATE TABS (5 CATEGORIES + CONFIG)
 --==============================================================================
-local tabMain     = createTab("Main / Farming")
-local tabFruits   = createTab("Fruits")
-local tabSea      = createTab("Sea / 3rd Sea")
-local tabRaids    = createTab("Raids")
-local tabTeleport = createTab("Teleport")
-local tabVisual   = createTab("Player / Visual")
-local tabMisc     = createTab("Items / Misc")
+local tabMain    = createTab("Main / Farming")
+local tabSeaRaid = createTab("Sea Events / Raids")
+local tabPvP     = createTab("PvP / Killing")
+local tabEcon    = createTab("Economy / Items")
+local tabPlayer  = createTab("Player / Utility")
 
 tabMain.Visible = true
 tabButtons["Main / Farming"].BackgroundColor3 = Color3.fromRGB(52, 105, 210)
 tabButtons["Main / Farming"].TextColor3 = Color3.fromRGB(255, 255, 255)
 
--- 1. Main / Farming
-addSection(tabMain, "Core Level & Mob Farming")
-addCycle(tabMain, "Sea Selector", {"Automatic", "Sea 1", "Sea 2", "Sea 3"}, Config.SeaSelector, function(v) Config.SeaSelector = v end)
-addCycle(tabMain, "Weapon Selector", {"Fighting Style", "Sword", "Gun", "Ability"}, Config.WeaponSelector, function(v) Config.WeaponSelector = v end)
+-- 1. MAIN / FARMING
+addSection(tabMain, "Farming & Weapon Selection")
+addDropdown(tabMain, "Farm Selection", {"Melee", "Sword", "Gun", "Devil Fruit"}, "FarmWeapon")
 addToggle(tabMain, "Auto Farm Level (Lv.1 -> Max)", "AutoFarmLevel")
-addToggle(tabMain, "Auto Farm Nearest (Skip Quests)", "AutoFarmNearest")
-addToggle(tabMain, "Auto Farm Holds (Use Skills)", "AutoFarmHolds")
-addToggle(tabMain, "Fast Attack", "FastAttack")
-addToggle(tabMain, "Bring Mob / Mob Magnet", "BringMob")
+addToggle(tabMain, "Fast Attack (Client M1/Skill)", "FastAttack")
+addToggle(tabMain, "Auto Quest (Accept & Turn-in)", "AutoQuest")
+addToggle(tabMain, "Bring Mobs (AoE Pull)", "BringMobs")
+addToggle(tabMain, "Auto Haki (Buso)", "AutoHaki")
+addToggle(tabMain, "Auto Ken / Observation Haki", "AutoKenHaki")
 
-addSection(tabMain, "Story, Styles & Item Unlocks")
-addToggle(tabMain, "Auto Second Sea (Lv.700 Story)", "AutoSecondSea")
-addToggle(tabMain, "Auto Third Sea (Lv.1500 Story)", "AutoThirdSea")
-addToggle(tabMain, "Auto Superhuman", "AutoSuperhuman")
-addToggle(tabMain, "Auto Mirage Island (Pieces + Notify)", "AutoMirageIsland")
-addCycle(tabMain, "Unlock Target", {"Saber", "Pole", "Wando", "Rengoku", "Sharkman", "ElectricClaw", "DragonTalon", "DeathStep", "CDK", "SoulGuitar", "Tushita"}, Config.SelectedUnlock, function(v) Config.SelectedUnlock = v end)
-addToggle(tabMain, "Run Selected Unlock", "RunUnlock")
+addSection(tabMain, "Stats, Sea Unlocks & Legacy")
+addToggle(tabMain, "Auto Stats", "AutoStats")
+addDropdown(tabMain, "Stat Target", {"Melee", "Sword", "Gun", "Blox Fruit", "Defense"}, "StatChoice")
+addToggle(tabMain, "Auto Superhuman / Style Path", "AutoSuperhuman")
+addToggle(tabMain, "Auto Second Sea (Lv.700 Chain)", "AutoSecondSea")
+addToggle(tabMain, "Auto Third Sea (Lv.1500 Chain)", "AutoThirdSea")
+addDropdown(tabMain, "Legacy / Boss Routine", {"Bartilo", "Rip Indra", "Factory", "Shanks", "Cake Prince", "Auto Law", "Phoenix"}, "LegacyRoutine")
+addToggle(tabMain, "Run Legacy / Boss Routine", "RunLegacyRoutine")
 
-addSection(tabMain, "Race V4, Bones, Elite & Bosses")
-local races = {}
-for k in pairs(GameData.RaceTrials) do table.insert(races, k) end
-table.sort(races)
-if #races == 0 then races = {"Human", "Ghoul", "Angel", "Rabbit", "Shark", "Cyborg", "Draco"} end
-addCycle(tabMain, "Race V4 Trial", races, Config.SelectedRace, function(v) Config.SelectedRace = v end)
-addToggle(tabMain, "Auto Race V4 Trial", "RunRaceV4")
-addToggle(tabMain, "Auto Bone (Haunted Castle)", "AutoBoneHCI")
-addToggle(tabMain, "Auto Elite Hunter", "AutoEliteHunter")
-addToggle(tabMain, "Auto Player Killer (Bounty)", "AutoPlayerKiller")
-addToggle(tabMain, "Auto Cake Prince", "AutoCakePrince")
-addToggle(tabMain, "Auto Dough King", "AutoDoughKing")
-addToggle(tabMain, "Auto rip_indra", "AutoRipIndra")
+-- 2. SEA EVENTS / RAIDING
+addSection(tabSeaRaid, "Raids & Awakening")
+addDropdown(tabSeaRaid, "Raid Chip", GameData.Raids.Chips, "SelectedRaid")
+addToggle(tabSeaRaid, "Auto Raid (Buy Chip, Join, Clear, Awaken)", "AutoRaid")
+addToggle(tabSeaRaid, "Auto Farm Factory", "AutoFarmFactory")
+addToggle(tabSeaRaid, "Auto Cake Prince / Sweet Madness", "AutoCakePrince")
 
--- 2. Fruits
-addSection(tabFruits, "Fruit Sniper, Dealer & Inventory")
-addToggle(tabFruits, "Fruit Sniper (TP & Grab)", "FruitSniper")
-addToggle(tabFruits, "Auto Eat Fruit (Whitelist)", "AutoEatFruit")
-addToggle(tabFruits, "Auto Buy Fruit From Dealer", "AutoBuyFruit")
-addToggle(tabFruits, "Auto Store Fruit", "AutoStoreFruit")
-addToggle(tabFruits, "Trash Bad Fruits", "TrashBadFruits")
-addToggle(tabFruits, "Auto Factory Farm", "AutoFactoryFarm")
-addInput(tabFruits, "Fruit Whitelist (comma-separated)", table.concat(Config.FruitWhitelist, ", "), function(txt)
-    local l = {}
-    for w in string.gmatch(txt, "[^,]+") do table.insert(l, (w:gsub("^%s*(.-)%s*$", "%1"))) end
-    Config.FruitWhitelist = l
+addSection(tabSeaRaid, "Sea Beasts, Terrorshark & Leviathan")
+addToggle(tabSeaRaid, "Auto Sea Beast (2nd/3rd Sea)", "AutoSeaBeast")
+addToggle(tabSeaRaid, "Auto Terrorshark / Anchored", "AutoTerrorshark")
+addToggle(tabSeaRaid, "Auto Ship Raid", "AutoShipRaid")
+addToggle(tabSeaRaid, "Auto Leviathan", "AutoLeviathan")
+addToggle(tabSeaRaid, "Mirage Island / Puzzle & Azure Tools", "AutoMirageAzure")
+
+-- 3. PVP / KILLING
+addSection(tabPvP, "Bounty Hunting & Combat")
+addToggle(tabPvP, "Auto Bounty (Combo + Fast Attack)", "AutoBounty")
+addToggle(tabPvP, "Skip Friends / Alts", "SkipFriends")
+addToggle(tabPvP, "Bounty Hop (No Bounty / Hunted)", "BountyHop")
+addToggle(tabPvP, "Kill Aura (Auto Hit All in Range)", "KillAura")
+addSlider(tabPvP, "Kill Aura Range", 25, 150, "KillAuraRange")
+addToggle(tabPvP, "Auto Elite Hunter", "AutoEliteHunter")
+addToggle(tabPvP, "Auto Player Hunter", "AutoPlayerHunter")
+addToggle(tabPvP, "Aimbot / Silent Aim (Gun)", "AimbotSilentAim")
+addToggle(tabPvP, "Attack Through Walls (Super Hitbox)", "AttackThroughWalls")
+
+-- 4. ECONOMY / ITEMS
+addSection(tabEcon, "Fruit Dealer, Inventory & Purchases")
+addToggle(tabEcon, "Fruit Sniper (Dealer Stock Watcher)", "FruitSniper")
+addDropdown(tabEcon, "Target Fruit", {"Dough", "Kitsune", "Dragon", "Leopard", "Venom", "Spirit", "Buddha", "Magma", "Light"}, "SniperTargetFruit")
+addToggle(tabEcon, "Auto Eat Fruit", "AutoEatFruit")
+addToggle(tabEcon, "Auto Store Fruit (Inventory)", "AutoStoreFruit")
+addToggle(tabEcon, "Auto Buy Items", "AutoBuyItems")
+addToggle(tabEcon, "Auto Buy Fighting Styles", "AutoBuyStyles")
+addButton(tabEcon, "Buy Random Fruit (Zioles/Cousin)", function()
+    pcall(function() CommF_:InvokeServer("Cousin", "Buy") end)
+    notify("Economy", "Requested Random Fruit purchase.")
 end)
+addToggle(tabEcon, "Auto Delete/Drop Trash Fruits", "DeleteRandomFruit")
 
--- 3. Sea / 3rd Sea
-addSection(tabSea, "Sea Events & Leviathan")
-addToggle(tabSea, "Auto Sea Beast + Auto-Cannon", "AutoSeaBeast")
-addToggle(tabSea, "Auto Ship Raid", "AutoShipRaid")
-addToggle(tabSea, "Auto Leviathan Heart", "AutoLeviathan")
-addToggle(tabSea, "Auto Piranha / Danger Avoid", "AutoPiranhaAvoid")
-addCycle(tabSea, "Danger Threshold", {1, 2, 3, 4, 5, 6}, Config.DangerThreshold, function(v) Config.DangerThreshold = v end)
-addToggle(tabSea, "Sea Event Notifier", "SeaEventNotifier")
-addToggle(tabSea, "Auto Cave / Sphinx / Trial", "AutoCaveTrial")
-
--- 4. Raids
-addSection(tabRaids, "Raids & Bosses")
-addCycle(tabRaids, "Raid Chip", GameData.Raids.Chips, Config.SelectedRaid, function(v) Config.SelectedRaid = v end)
-addToggle(tabRaids, "Auto Buy Microchip", "AutoBuyChip")
-addToggle(tabRaids, "Auto Join Selected Raid", "AutoJoinRaid")
-addToggle(tabRaids, "Auto Clear Raid Waves", "AutoClearRaid")
-addToggle(tabRaids, "Auto Awaken Moves", "AutoAwaken")
-addToggle(tabRaids, "Auto Next Raid", "AutoNextRaid")
-addToggle(tabRaids, "Auto Law (Order Boss)", "AutoLaw")
-
--- 5. Teleport
-addSection(tabTeleport, "Island & Target Teleports")
-addButton(tabTeleport, "TP to Sea Zone", function()
-    tweenTo(CFrame.new(GameData.SeaEventsData.SeaZonePos or Vector3.new(-18000, 15, 2000)))
+-- 5. PLAYER / UTILITY & CONFIG
+addSection(tabPlayer, "Movement & Local Player")
+addToggle(tabPlayer, "Infinite Jump", "InfiniteJump")
+addToggle(tabPlayer, "Fly", "FlyEnabled")
+addSlider(tabPlayer, "Fly Speed", 30, 250, "FlySpeed")
+addToggle(tabPlayer, "Noclip", "NoclipEnabled")
+addSlider(tabPlayer, "WalkSpeed", 16, 200, "WalkSpeed", function(v)
+    local _, _, hum = getChar()
+    if hum then hum.WalkSpeed = v end
 end)
-addButton(tabTeleport, "TP to Current Quest NPC", function()
-    local q = selectQuest(getDataVal("Level", 1), getTargetSea())
-    if q then tweenTo(CFrame.new(q.NPC + Vector3.new(0, 4, 0))) end
-end)
+addSlider(tabPlayer, "TP Walk Speed", 0, 10, "TPWalkSpeed")
 
-local searchTP = ""
-local tpHolder = Instance.new("Frame")
-tpHolder.Size = UDim2.new(1, 0, 0, 0)
-tpHolder.AutomaticSize = Enum.AutomaticSize.Y
-tpHolder.BackgroundTransparency = 1
-Instance.new("UIListLayout", tpHolder).Padding = UDim.new(0, 4)
-local function rebuildTP()
-    for _, c in ipairs(tpHolder:GetChildren()) do if c:IsA("GuiObject") then c:Destroy() end end
-    for r = 1, 3 do
-        for _, isl in ipairs(GameData.Islands[r] or {}) do
-            if searchTP == "" or string.find(string.lower(isl.Name), string.lower(searchTP), 1, true) then
-                addButton(tpHolder, string.format("[Sea %d] %s", r, isl.Name), function()
-                    tweenTo(CFrame.new(isl.Pos + Vector3.new(0, 5, 0)))
-                end)
-            end
+addSection(tabPlayer, "Highlight ESP & Server Tools")
+local function clearHighlights(tag)
+    for obj, hl in pairs(espHighlights) do
+        if hl and (not tag or hl.Name == tag) then
+            pcall(function() hl:Destroy() end)
+            espHighlights[obj] = nil
         end
     end
 end
-addInput(tabTeleport, "Search islands...", "", function(txt) searchTP = txt; rebuildTP() end)
-tpHolder.Parent = tabTeleport
-rebuildTP()
-
--- 6. Player / Visual
-addSection(tabVisual, "ESP, Aimlock & Protection")
-local function clearESP(tag)
-    for obj, gui in pairs(espObjects) do
-        if gui and (not tag or gui.Name == tag) then
-            pcall(function() gui:Destroy() end)
-            espObjects[obj] = nil
-        end
-    end
-end
-addToggle(tabVisual, "ESP Players", "ESPPlayers", function(v) if not v then clearESP("ESP_Player") end end)
-addToggle(tabVisual, "ESP Fruits", "ESPFruits", function(v) if not v then clearESP("ESP_Fruit") end end)
-addToggle(tabVisual, "ESP Sea Events", "ESPSeaEvents", function(v) if not v then clearESP("ESP_Sea") end end)
-addToggle(tabVisual, "Aimlock / Gun Aimbot", "Aimlock")
-addToggle(tabVisual, "Infinite Ability", "InfiniteAbility")
-addToggle(tabVisual, "Remote Spy", "RemoteSpy")
-addToggle(tabVisual, "Enemy HP Bars", "HPBars")
-addToggle(tabVisual, "Anti-AFK", "AntiAFK")
-addToggle(tabVisual, "Auto Rejoin", "AutoRejoin")
-
--- 7. Items / Misc
-addSection(tabMisc, "Mastery, Stats & Performance")
-addToggle(tabMisc, "Auto Farm Mastery", "AutoFarmMastery")
-addInput(tabMisc, "Target Mastery Level", tostring(Config.TargetMastery), function(txt)
-    local n = tonumber(txt)
-    if n and n >= 1 then Config.TargetMastery = math.floor(n) end
-end)
-addToggle(tabMisc, "Auto Stats", "AutoStats")
-addCycle(tabMisc, "Stat Preset", {"Melee", "Sword", "Gun", "Power", "Balanced"}, Config.StatPreset, function(v) Config.StatPreset = v end)
-addToggle(tabMisc, "Auto Aura (Buso)", "AutoAura")
-addToggle(tabMisc, "Auto Buy Tools", "AutoBuyTools")
-addToggle(tabMisc, "Auto Quest All", "AutoQuestAll")
-addToggle(tabMisc, "Auto Full Maps", "AutoFullMaps", function(v) if v then Lighting.FogEnd = 100000 end end)
-addToggle(tabMisc, "FPS Boost Mode", "FPSBoost", function(v)
+addToggle(tabPlayer, "ESP Players (Highlight)", "ESPPlayers", function(v) if not v then clearHighlights("HL_Player") end end)
+addToggle(tabPlayer, "ESP NPCs / Enemies (Highlight)", "ESPNPCs", function(v) if not v then clearHighlights("HL_NPC") end end)
+addToggle(tabPlayer, "ESP Fruits (Highlight)", "ESPFruits", function(v) if not v then clearHighlights("HL_Fruit") end end)
+addToggle(tabPlayer, "ESP Chests (Highlight)", "ESPChests", function(v) if not v then clearHighlights("HL_Chest") end end)
+addSlider(tabPlayer, "Server Hop Min Players", 1, 10, "MinServerPlayers")
+addButton(tabPlayer, "Server Hop Now", function() serverHop(Config.MinServerPlayers) end)
+addToggle(tabPlayer, "Auto Rejoin on Disconnect/Kick", "AutoRejoin")
+addToggle(tabPlayer, "Auto Hop When Farming Blocked", "AutoHopOnBlocked")
+addToggle(tabPlayer, "Remote Spy (Console Log)", "RemoteSpy")
+addToggle(tabPlayer, "FPS Boost (No Textures/Particles)", "FPSBoost", function(v)
     Lighting.GlobalShadows = not v
-    if v then
-        for _, d in ipairs(workspace:GetDescendants()) do
-            if d:IsA("ParticleEmitter") or d:IsA("Trail") then d.Enabled = false end
-        end
+    for _, d in ipairs(workspace:GetDescendants()) do
+        if d:IsA("ParticleEmitter") or d:IsA("Trail") then d.Enabled = not v end
     end
 end)
-addButton(tabMisc, "Toggle Hide UI (RightShift)", function() MainFrame.Visible = not MainFrame.Visible end)
+
+addSection(tabPlayer, "Config System (Save / Load)")
+addButton(tabPlayer, "Save Config (" .. CONFIG_FILE .. ")", function()
+    notify("Config", saveConfig() and "Saved!" or "Save unsupported in this executor.")
+end)
+addButton(tabPlayer, "Load Config (" .. CONFIG_FILE .. ")", function()
+    if loadConfig() then
+        for _, r in ipairs(toggleRefreshers) do pcall(r) end
+        notify("Config", "Loaded!")
+    else
+        notify("Config", "No saved config found.")
+    end
+end)
 
 --==============================================================================
 -- BACKGROUND LOOPS
@@ -786,6 +799,13 @@ addButton(tabMisc, "Toggle Hide UI (RightShift)", function() MainFrame.Visible =
 table.insert(connections, UserInputService.InputBegan:Connect(function(inp, gpe)
     if not gpe and inp.KeyCode == Enum.KeyCode[Config.HideUIKey] then
         MainFrame.Visible = not MainFrame.Visible
+    end
+end))
+
+table.insert(connections, UserInputService.JumpRequest:Connect(function()
+    if Config.InfiniteJump then
+        local _, _, hum = getChar()
+        if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
     end
 end))
 
@@ -808,135 +828,100 @@ pcall(function()
     end
 end)
 
-table.insert(connections, RunService.RenderStepped:Connect(function()
+-- RenderStepped: Status, Aimbot, Fly, TPWalk, WalkSpeed
+table.insert(connections, RunService.RenderStepped:Connect(function(dt)
     StatusLbl.Text = "Status: " .. statusText
-    if Config.Aimlock then
-        local t = findNearestEnemy(nil)
-        if t and t:FindFirstChild("HumanoidRootPart") and workspace.CurrentCamera then
-            workspace.CurrentCamera.CFrame = CFrame.new(workspace.CurrentCamera.CFrame.Position, t.HumanoidRootPart.Position)
+    local _, hrp, hum = getChar()
+    if hum and Config.WalkSpeed ~= 16 then
+        hum.WalkSpeed = Config.WalkSpeed
+    end
+    if hrp and Config.TPWalkSpeed > 0 and hum and hum.MoveDirection.Magnitude > 0 then
+        hrp.CFrame = hrp.CFrame + (hum.MoveDirection * Config.TPWalkSpeed * dt * 10)
+    end
+    if hrp and Config.FlyEnabled and workspace.CurrentCamera then
+        local cam = workspace.CurrentCamera
+        local dir = Vector3.zero
+        if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir = dir + cam.CFrame.LookVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir = dir - cam.CFrame.LookVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir = dir - cam.CFrame.RightVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir = dir + cam.CFrame.RightVector end
+        hrp.Velocity = dir * Config.FlySpeed
+    end
+    if Config.AimbotSilentAim and workspace.CurrentCamera then
+        local target = findNearestEnemy(nil)
+        if target and target:FindFirstChild("HumanoidRootPart") then
+            workspace.CurrentCamera.CFrame = CFrame.new(workspace.CurrentCamera.CFrame.Position, target.HumanoidRootPart.Position)
         end
     end
 end))
 
+-- Stepped: Noclip
 table.insert(connections, RunService.Stepped:Connect(function()
-    local activeMove = Config.AutoFarmLevel or Config.AutoFarmNearest or Config.AutoSecondSea or Config.AutoThirdSea
-        or Config.AutoSuperhuman or Config.AutoMirageIsland or Config.RunUnlock or Config.RunRaceV4
-        or Config.AutoBoneHCI or Config.AutoEliteHunter or Config.AutoPlayerKiller or Config.AutoCakePrince
-        or Config.AutoDoughKing or Config.AutoRipIndra or Config.FruitSniper or Config.AutoFactoryFarm
-        or Config.AutoSeaBeast or Config.AutoShipRaid or Config.AutoLeviathan or Config.AutoClearRaid
-        or Config.AutoLaw or Config.AutoFarmMastery or Config.AutoQuestAll
-    if not activeMove then return end
+    local needNoclip = Config.NoclipEnabled or Config.AutoFarmLevel or Config.AutoRaid or Config.AutoBounty or Config.AutoSeaBeast
+    if not needNoclip then return end
     local char, hrp = getChar()
     if char and hrp then
         for _, p in ipairs(char:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide = false end end
-        hrp.Velocity = Vector3.zero
+        if not Config.FlyEnabled then hrp.Velocity = Vector3.zero end
     end
 end))
 
+-- Main Farming Loop
 task.spawn(function()
     while alive do
         local worked = false
         pcall(function()
             local lvl = getDataVal("Level", 1)
-            local sea = getTargetSea()
 
             if Config.AutoStats then
                 local pts = getDataVal("Points", 0)
                 if pts > 0 then
-                    if Config.StatPreset == "Balanced" then
-                        for _, k in ipairs({"Melee", "Defense", "Sword"}) do pcall(function() CommF_:InvokeServer("AddPoint", k, 1) end) end
-                    else
-                        local m = {Melee = "Melee", Sword = "Sword", Gun = "Gun", Power = "Demon Fruit"}
-                        pcall(function() CommF_:InvokeServer("AddPoint", m[Config.StatPreset] or "Melee", math.min(pts, 3)) end)
-                    end
+                    local key = (Config.StatChoice == "Blox Fruit") and "Demon Fruit" or Config.StatChoice
+                    pcall(function() CommF_:InvokeServer("AddPoint", key, math.min(pts, 3)) end)
                 end
             end
 
             if Config.AutoSecondSea and detectedRegion == 1 and lvl >= 700 then
-                worked = true; statusText = "Unlocking Sea 2..."
+                worked = true; statusText = "Unlocking 2nd Sea..."
                 for _, args in ipairs(GameData.StoryGates.Sea2.CommArgs or {}) do pcall(function() CommF_:InvokeServer(unpack(args)) end) end
                 return
             end
 
             if Config.AutoThirdSea and detectedRegion == 2 and lvl >= 1500 then
-                worked = true; statusText = "Unlocking Sea 3..."
+                worked = true; statusText = "Unlocking 3rd Sea..."
                 for _, args in ipairs(GameData.StoryGates.Sea3.CommArgs or {}) do pcall(function() CommF_:InvokeServer(unpack(args)) end) end
                 return
             end
 
             if Config.AutoSuperhuman and GameData.StyleUnlocks.Superhuman then
                 worked = true
-                for _, args in ipairs(GameData.StyleUnlocks.Superhuman.BuyArgs or {}) do
-                    pcall(function() CommF_:InvokeServer(unpack(args)) end)
-                end
+                for _, args in ipairs(GameData.StyleUnlocks.Superhuman.BuyArgs or {}) do pcall(function() CommF_:InvokeServer(unpack(args)) end) end
             end
 
-            if Config.RunUnlock then
+            if Config.KillAura then
                 worked = true
-                local su = GameData.StyleUnlocks[Config.SelectedUnlock]
-                local iu = GameData.ItemUnlocks[Config.SelectedUnlock]
-                if su then
-                    statusText = "Unlocking: " .. Config.SelectedUnlock
-                    tweenTo(CFrame.new(su.NPC))
-                    for _, args in ipairs(su.BuyArgs or {}) do pcall(function() CommF_:InvokeServer(unpack(args)) end) end
-                    return
-                elseif iu then
-                    statusText = "Unlocking: " .. Config.SelectedUnlock
-                    if iu.Spawn then tweenTo(CFrame.new(iu.Spawn)) end
-                    if iu.Boss then
-                        local b = findNearestEnemy(iu.Boss)
-                        if b then tweenTo(b.HumanoidRootPart.CFrame * CFrame.new(0, 15, 0)); attackMob(b) end
+                local e = findNearestEnemy(nil)
+                if e then attackTarget(e) end
+            end
+
+            if Config.AutoBounty then
+                worked = true
+                local foundTarget = false
+                for _, p in ipairs(Players:GetPlayers()) do
+                    if p ~= LocalPlayer and (not Config.SkipFriends or not LocalPlayer:IsFriendsWith(p.UserId)) then
+                        local pHrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+                        local pHum = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+                        if pHrp and pHum and pHum.Health > 0 then
+                            foundTarget = true
+                            statusText = "Bounty: " .. p.Name
+                            tweenTo(pHrp.CFrame * CFrame.new(0, 6, 4))
+                            attackTarget(p.Character)
+                            break
+                        end
                     end
-                    if iu.Remote then pcall(function() CommF_:InvokeServer(unpack(iu.Remote)) end) end
-                    if iu.BuyArg then pcall(function() CommF_:InvokeServer(unpack(iu.BuyArg)) end) end
-                    return
                 end
-            end
-
-            if Config.AutoBoneHCI then
-                worked = true
-                local mob = nil
-                for _, n in ipairs(GameData.SeaEventsData.BoneMobNames or {}) do
-                    mob = findNearestEnemy(n); if mob then break end
-                end
-                if mob then
-                    statusText = "HCI Bones: " .. mob.Name
-                    tweenTo(mob.HumanoidRootPart.CFrame * CFrame.new(0, Config.FarmHeight, 0))
-                    bringMobs(mob.Name, mob.HumanoidRootPart.Position)
-                    attackMob(mob)
-                else
-                    tweenTo(CFrame.new(GameData.SeaEventsData.HauntedCastleNPC or Vector3.new(-9515, 164, 5786)))
-                end
-                return
-            end
-
-            if Config.AutoFarmMastery then
-                worked = true
-                local tool = equipWeapon()
-                if tool and getToolMastery(tool) >= Config.TargetMastery then
-                    Config.AutoFarmMastery = false
-                    notify("Mastery", tool.Name .. " reached " .. Config.TargetMastery)
-                    for _, r in ipairs(toggleRefreshers) do pcall(r) end
-                    return
-                end
-                local e = findNearestEnemy(nil)
-                if e then
-                    statusText = "Mastery: " .. e.Name
-                    tweenTo(e.HumanoidRootPart.CFrame * CFrame.new(0, Config.FarmHeight, 0))
-                    bringMobs(e.Name, e.HumanoidRootPart.Position)
-                    attackMob(e)
-                end
-                return
-            end
-
-            if Config.AutoFarmNearest then
-                worked = true
-                local e = findNearestEnemy(nil)
-                if e then
-                    statusText = "Nearest: " .. e.Name
-                    tweenTo(e.HumanoidRootPart.CFrame * CFrame.new(0, Config.FarmHeight, 0))
-                    bringMobs(e.Name, e.HumanoidRootPart.Position)
-                    attackMob(e)
+                if not foundTarget and Config.BountyHop then
+                    serverHop(Config.MinServerPlayers)
                 end
                 return
             end
@@ -949,51 +934,93 @@ task.spawn(function()
                     for _, r in ipairs(toggleRefreshers) do pcall(r) end
                     return
                 end
-                local q = selectQuest(lvl, sea)
-                if q and ensureQuest(q) then
-                    local e = findNearestEnemy(q.Mob)
+                local bestQ = nil
+                for _, q in ipairs(GameData.Quests) do
+                    if q.Region == detectedRegion and lvl >= q.Min then
+                        if not bestQ or q.Min > bestQ.Min then bestQ = q end
+                    end
+                end
+                if bestQ then
+                    if Config.AutoQuest then
+                        local pg = LocalPlayer:FindFirstChild("PlayerGui")
+                        local main = pg and pg:FindFirstChild("Main")
+                        local qf = main and main:FindFirstChild("Quest")
+                        local vis = qf and qf.Visible
+                        local title = vis and qf:FindFirstChild("Container") and qf.Container:FindFirstChild("QuestTitle") and qf.Container.QuestTitle:FindFirstChild("Title")
+                        if not vis or not title or not string.find(title.Text, bestQ.Mob, 1, true) then
+                            if vis then pcall(function() CommF_:InvokeServer("AbandonQuest") end); task.wait(0.2) end
+                            local _, hrp = getChar()
+                            if hrp and (hrp.Position - bestQ.NPC).Magnitude > 14 then
+                                statusText = "Quest NPC: " .. bestQ.Mob
+                                tweenTo(CFrame.new(bestQ.NPC + Vector3.new(0, 4, 0)))
+                                return
+                            end
+                            stopTween()
+                            pcall(function() CommF_:InvokeServer("StartQuest", bestQ.Quest, bestQ.Level) end)
+                            task.wait(0.25)
+                        end
+                    end
+                    local e = findNearestEnemy(bestQ.Mob)
                     if e then
-                        statusText = "Level Farm: " .. q.Mob
+                        statusText = "Farming: " .. bestQ.Mob
                         tweenTo(e.HumanoidRootPart.CFrame * CFrame.new(0, Config.FarmHeight, 0))
-                        bringMobs(q.Mob, e.HumanoidRootPart.Position)
-                        attackMob(e)
+                        bringMobs(bestQ.Mob, e.HumanoidRootPart.Position)
+                        attackTarget(e)
                     else
-                        statusText = "Waiting: " .. q.Mob
-                        tweenTo(CFrame.new(q.Spawn + Vector3.new(0, 20, 0)))
+                        statusText = "Waiting: " .. bestQ.Mob
+                        tweenTo(CFrame.new(bestQ.Spawn + Vector3.new(0, 20, 0)))
                     end
                 end
             end
         end)
-        task.wait(worked and (Config.FastAttack and 0.06 or 0.15) or 0.25)
+        task.wait(worked and (Config.FastAttack and 0.06 or 0.16) or 0.25)
     end
 end)
 
+-- Sea Events, Raids, Economy & Highlight ESP Loop
 task.spawn(function()
-    local function addESP(part, tag, text, color)
-        if not part or espObjects[part] then return end
-        local bb = Instance.new("BillboardGui")
-        bb.Name = tag; bb.Size = UDim2.new(0, 140, 0, 30); bb.AlwaysOnTop = true; bb.Adornee = part; bb.Parent = ScreenGui
-        local lbl = Instance.new("TextLabel", bb)
-        lbl.Size = UDim2.new(1, 0, 1, 0); lbl.BackgroundTransparency = 1; lbl.Font = Enum.Font.GothamBold
-        lbl.TextSize = 11; lbl.TextColor3 = color; lbl.TextStrokeTransparency = 0.4; lbl.Text = text
-        espObjects[part] = bb
+    local function ensureHL(obj, tag, color)
+        if not obj or espHighlights[obj] then return end
+        local hl = Instance.new("Highlight")
+        hl.Name = tag
+        hl.FillColor = color
+        hl.OutlineColor = Color3.new(1, 1, 1)
+        hl.FillTransparency = 0.55
+        hl.Adornee = obj
+        hl.Parent = ScreenGui
+        espHighlights[obj] = hl
     end
 
     while alive do
         pcall(function()
-            local _, hrp = getChar()
-            if Config.FruitSniper or Config.ESPFruits then
-                for _, obj in ipairs(workspace:GetChildren()) do
-                    if (obj:IsA("Tool") or obj:IsA("Model")) and string.find(obj.Name, "Fruit", 1, true) then
-                        local part = obj:FindFirstChild("Handle") or obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart")
-                        if part then
-                            if Config.ESPFruits and hrp then
-                                addESP(part, "ESP_Fruit", obj.Name .. " [" .. math.floor((part.Position - hrp.Position).Magnitude) .. "m]", Color3.fromRGB(255, 190, 80))
-                            end
-                            if Config.FruitSniper then
-                                statusText = "Fruit Sniper: " .. obj.Name
-                                tweenTo(part.CFrame)
-                            end
+            if Config.AutoRaid then
+                pcall(function() CommF_:InvokeServer("RaidsNpc", "Select", Config.SelectedRaid) end)
+                local m = findNearestEnemy(nil)
+                if m then
+                    statusText = "Raid: " .. m.Name
+                    tweenTo(m.HumanoidRootPart.CFrame * CFrame.new(0, 15, 0))
+                    bringMobs(nil, m.HumanoidRootPart.Position)
+                    attackTarget(m)
+                end
+                pcall(function() CommF_:InvokeServer("Awakener", "Awaken") end)
+            end
+
+            if Config.AutoSeaBeast then
+                local sb = workspace:FindFirstChild("SeaBeasts") and workspace.SeaBeasts:FindFirstChildWhichIsA("Model")
+                if sb and sb.PrimaryPart then
+                    statusText = "Sea Beast: " .. sb.Name
+                    tweenTo(sb.PrimaryPart.CFrame * CFrame.new(0, 35, 0))
+                    attackTarget(sb)
+                end
+            end
+
+            if Config.FruitSniper then
+                local ok, stock = pcall(function() return CommF_:InvokeServer("GetFruits") end)
+                if ok and type(stock) == "table" then
+                    for _, entry in ipairs(stock) do
+                        if entry.OnSale and string.find(string.lower(tostring(entry.Name)), string.lower(Config.SniperTargetFruit), 1, true) then
+                            pcall(function() CommF_:InvokeServer("BuyFruit", entry.Name) end)
+                            notify("Fruit Sniper", "Bought " .. tostring(entry.Name))
                         end
                     end
                 end
@@ -1011,28 +1038,24 @@ task.spawn(function()
                 end
             end
 
-            if Config.AutoBuyChip then pcall(function() CommF_:InvokeServer("RaidsNpc", "Select", Config.SelectedRaid) end) end
-            if Config.AutoClearRaid then
-                local m = findNearestEnemy(nil)
-                if m then
-                    statusText = "Raid: " .. m.Name
-                    tweenTo(m.HumanoidRootPart.CFrame * CFrame.new(0, 15, 0))
-                    bringMobs(nil, m.HumanoidRootPart.Position)
-                    attackMob(m)
+            if Config.ESPPlayers then
+                for _, p in ipairs(Players:GetPlayers()) do
+                    if p ~= LocalPlayer and p.Character then ensureHL(p.Character, "HL_Player", Color3.fromRGB(80, 180, 255)) end
                 end
             end
-            if Config.AutoAwaken then pcall(function() CommF_:InvokeServer("Awakener", "Awaken") end) end
-
-            if Config.ESPPlayers and hrp then
-                for _, p in ipairs(Players:GetPlayers()) do
-                    if p ~= LocalPlayer and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
-                        local pHrp = p.Character.HumanoidRootPart
-                        addESP(pHrp, "ESP_Player", p.Name .. " [" .. math.floor((pHrp.Position - hrp.Position).Magnitude) .. "m]", Color3.fromRGB(130, 210, 255))
-                    end
+            if Config.ESPNPCs and workspace:FindFirstChild("Enemies") then
+                for _, e in ipairs(workspace.Enemies:GetChildren()) do ensureHL(e, "HL_NPC", Color3.fromRGB(255, 90, 90)) end
+            end
+            if Config.ESPFruits then
+                for _, o in ipairs(workspace:GetChildren()) do
+                    if string.find(o.Name, "Fruit", 1, true) then ensureHL(o, "HL_Fruit", Color3.fromRGB(255, 210, 60)) end
                 end
+            end
+            if Config.ESPChests and workspace:FindFirstChild("ChestModels") then
+                for _, c in ipairs(workspace.ChestModels:GetChildren()) do ensureHL(c, "HL_Chest", Color3.fromRGB(80, 255, 140)) end
             end
         end)
-        task.wait(0.6)
+        task.wait(0.8)
     end
 end)
 
@@ -1040,8 +1063,8 @@ getgenv()._BloxHubCleanup = function()
     alive = false
     stopAll("Cleaned up")
     for _, c in ipairs(connections) do pcall(function() c:Disconnect() end) end
-    for _, g in pairs(espObjects) do pcall(function() g:Destroy() end) end
+    for _, h in pairs(espHighlights) do pcall(function() h:Destroy() end) end
     if ScreenGui then ScreenGui:Destroy() end
 end
 
-print("[Bloxfruit Hub] Fresh reset & loaded cleanly! Press RightShift to toggle UI.")
+print("[Bloxfruit Hub] Loaded cleanly! Press RightShift to toggle UI.")
