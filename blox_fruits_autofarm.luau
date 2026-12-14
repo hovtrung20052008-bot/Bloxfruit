@@ -62,7 +62,7 @@ local Config = {
     FastAttack        = true,
     AutoQuest         = true,
     BringMobs         = true,
-    BringRange        = 260,
+    BringRange        = 350,
     AutoHaki          = true,
     AutoKenHaki       = false,
     AutoSuperhuman    = false,
@@ -423,6 +423,7 @@ local function bringMobs(mobName, anchorPos)
     if not Config.BringMobs then return end
     local enemies = workspace:FindFirstChild("Enemies")
     if not enemies then return end
+    if sethiddenproperty then pcall(sethiddenproperty, LocalPlayer, "SimulationRadius", math.huge) end
     for _, e in ipairs(enemies:GetChildren()) do
         if not mobName or e.Name == mobName then
             local eHrp = e:FindFirstChild("HumanoidRootPart")
@@ -430,8 +431,10 @@ local function bringMobs(mobName, anchorPos)
             if eHrp and eHum and eHum.Health > 0 and (eHrp.Position - anchorPos).Magnitude <= Config.BringRange then
                 eHrp.CFrame = CFrame.new(anchorPos)
                 eHrp.CanCollide = false
-                eHrp.Velocity = Vector3.zero
-                if sethiddenproperty then pcall(sethiddenproperty, LocalPlayer, "SimulationRadius", math.huge) end
+                eHrp.AssemblyLinearVelocity = Vector3.zero
+                eHrp.AssemblyAngularVelocity = Vector3.zero
+                eHum.WalkSpeed = 0
+                eHum.JumpPower = 0
             end
         end
     end
@@ -1387,24 +1390,24 @@ task.spawn(function()
                             acceptedQuestKey = qKey
                         end
                     end
+                    local hoverPos = bestQ.Spawn + Vector3.new(0, Config.FarmHeight, 0)
+                    local atSpot = tweenTo(CFrame.new(hoverPos))
                     local e = findNearestEnemy(bestQ.Mob)
-                    if e then
-                        statusText = "Farming: " .. bestQ.Mob
-                        local eHrp = e.HumanoidRootPart
-                        tweenTo(eHrp.CFrame * CFrame.new(0, Config.FarmHeight, 0))
-                        local _, hrp = getChar()
-                        if hrp and (hrp.Position - eHrp.Position).Magnitude <= 45 then
-                            bringMobs(bestQ.Mob, eHrp.Position)
+                    if atSpot then
+                        bringMobs(bestQ.Mob, bestQ.Spawn)
+                        if e then
+                            statusText = "Farming: " .. bestQ.Mob
                             attackTarget(e)
+                        else
+                            statusText = "Waiting: " .. bestQ.Mob
                         end
                     else
-                        statusText = "Waiting: " .. bestQ.Mob
-                        tweenTo(CFrame.new(bestQ.Spawn + Vector3.new(0, 20, 0)))
+                        statusText = "Moving to " .. bestQ.Mob
                     end
                 end
             end
         end)
-        task.wait(worked and (Config.FastAttack and 0.06 or 0.16) or 0.25)
+        task.wait(worked and (Config.FastAttack and 0.035 or 0.14) or 0.25)
     end
 end)
 
