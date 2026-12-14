@@ -359,10 +359,9 @@ local function useFruitSkills(targetPos, fruitTool)
     local cam = workspace.CurrentCamera
     if targetPos and cam then
         local _, hrp = getChar()
-        if hrp then
-            cam.CFrame = CFrame.new(hrp.Position + Vector3.new(0, 4, 0), targetPos)
-        else
-            cam.CFrame = CFrame.new(cam.CFrame.Position, targetPos)
+        local camPos = hrp and (hrp.Position + Vector3.new(0, 4, 0)) or cam.CFrame.Position
+        if (targetPos - camPos).Magnitude > 0.5 then
+            cam.CFrame = CFrame.new(camPos, targetPos)
         end
         local sp, onScreen = cam:WorldToViewportPoint(targetPos)
         if onScreen then
@@ -1477,7 +1476,8 @@ task.spawn(function()
                     local e = findNearestEnemy(bestQ.Mob)
                     local surfaceFinish = e and shouldUseFruitFinish(e)
                     local hoverPos = surfaceFinish and (bestQ.Spawn + Vector3.new(0, 3, 5)) or (bestQ.Spawn + Vector3.new(0, Config.FarmHeight, 0))
-                    local hoverCF = CFrame.new(hoverPos, Vector3.new(bestQ.Spawn.X, hoverPos.Y, bestQ.Spawn.Z))
+                    local lookTarget = Vector3.new(bestQ.Spawn.X, hoverPos.Y, bestQ.Spawn.Z)
+                    local hoverCF = ((lookTarget - hoverPos).Magnitude > 0.5) and CFrame.new(hoverPos, lookTarget) or CFrame.new(hoverPos)
                     local atSpot = tweenTo(hoverCF)
                     if atSpot then
                         bringMobs(bestQ.Mob, bestQ.Spawn)
