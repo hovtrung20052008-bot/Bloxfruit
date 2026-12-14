@@ -201,7 +201,7 @@ local function setAntiGravity(enabled)
     local bv = hrp:FindFirstChild("BloxHubAntiGrav")
     local bg = hrp:FindFirstChild("BloxHubUpright")
     if enabled then
-        if hum then hum.PlatformStand = true end
+        if hum then hum.PlatformStand = false end
         if not bv then
             bv = Instance.new("BodyVelocity")
             bv.Name = "BloxHubAntiGrav"
@@ -219,6 +219,7 @@ local function setAntiGravity(enabled)
             bg.Parent = hrp
         end
     else
+        hrp.Anchored = false
         if hum then hum.PlatformStand = false end
         if bv then bv:Destroy() end
         if bg then bg:Destroy() end
@@ -250,10 +251,12 @@ local function tweenTo(cf)
         lastTweenPos = nil
         steadyHoverPos = targetPos
         hrp.CFrame = uprightCF
+        hrp.Anchored = true
         hrp.AssemblyLinearVelocity = Vector3.zero
         hrp.AssemblyAngularVelocity = Vector3.zero
         return true
     end
+    hrp.Anchored = false
     steadyHoverPos = nil
     if activeTween and activeTween.PlaybackState == Enum.PlaybackState.Playing and lastTweenPos and (lastTweenPos - targetPos).Magnitude < 16 then
         return false
@@ -497,7 +500,6 @@ MainFrame.Position = UDim2.new(0.5, -350, 0.5, -240)
 MainFrame.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
 MainFrame.BorderSizePixel = 0
 MainFrame.Active = true
-MainFrame.Draggable = true
 MainFrame.Parent = ScreenGui
 Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 10)
 
@@ -507,6 +509,24 @@ TopBar.BackgroundColor3 = Color3.fromRGB(24, 27, 36)
 TopBar.BorderSizePixel = 0
 TopBar.Parent = MainFrame
 Instance.new("UICorner", TopBar).CornerRadius = UDim.new(0, 10)
+
+do
+    local dragging, dragStart, startPos = false, nil, nil
+    TopBar.InputBegan:Connect(function(inp)
+        if inp.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = true; dragStart = inp.Position; startPos = MainFrame.Position
+        end
+    end)
+    table.insert(connections, UserInputService.InputChanged:Connect(function(inp)
+        if dragging and inp.UserInputType == Enum.UserInputType.MouseMovement then
+            local delta = inp.Position - dragStart
+            MainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end))
+    table.insert(connections, UserInputService.InputEnded:Connect(function(inp)
+        if inp.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end
+    end))
+end
 
 local TitleLbl = Instance.new("TextLabel")
 TitleLbl.Size = UDim2.new(0, 195, 1, 0)
@@ -818,7 +838,43 @@ tabButtons["Main / Farming"].TextColor3 = Color3.fromRGB(255, 255, 255)
 
 -- 1. MAIN / FARMING
 addSection(tabMain, "Farming & Weapon Selection")
-addDropdown(tabMain, "Farm Selection", {"Melee", "Sword", "Gun", "Devil Fruit"}, "FarmWeapon")
+do
+    local row = Instance.new("Frame")
+    row.Size = UDim2.new(1, 0, 0, 32)
+    row.BackgroundTransparency = 1
+    row.Parent = tabMain
+    registerSearch(row, "Farm Weapon Melee Sword Gun Devil Fruit")
+    local hl = Instance.new("UIListLayout", row)
+    hl.FillDirection = Enum.FillDirection.Horizontal
+    hl.Padding = UDim.new(0, 6)
+
+    local weaponBtns = {}
+    local function refreshWeaponBtns()
+        for wName, b in pairs(weaponBtns) do
+            local active = (Config.FarmWeapon == wName)
+            b.BackgroundColor3 = active and Color3.fromRGB(52, 135, 235) or Color3.fromRGB(34, 38, 50)
+            b.TextColor3 = active and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(205, 212, 226)
+        end
+    end
+    for _, wName in ipairs({"Melee", "Sword", "Gun", "Devil Fruit"}) do
+        local wb = Instance.new("TextButton")
+        wb.Size = UDim2.new(0.25, -5, 1, 0)
+        wb.Font = Enum.Font.GothamBold
+        wb.TextSize = 11
+        wb.Text = wName
+        wb.Parent = row
+        Instance.new("UICorner", wb).CornerRadius = UDim.new(0, 6)
+        wb.MouseButton1Click:Connect(function()
+            Config.FarmWeapon = wName
+            refreshWeaponBtns()
+            equipWeapon(wName)
+            notify("Farm Weapon", "Selected: " .. wName)
+        end)
+        weaponBtns[wName] = wb
+    end
+    refreshWeaponBtns()
+    table.insert(toggleRefreshers, refreshWeaponBtns)
+end
 addSlider(tabMain, "Farm Height (Studs)", 5, 60, "FarmHeight")
 addSlider(tabMain, "Fruit Finish HP % (Non-Melee)", 5, 60, "FruitFinishHPPercent")
 addToggle(tabMain, "Auto Farm Level (Lv.1 -> Max)", "AutoFarmLevel")
@@ -841,11 +897,11 @@ addButton(tabMain, "Apply x2 EXP Codes", function()
     local applied = 0
     for _, code in ipairs(codes) do
         local ok, res = pcall(function() return Redeem:InvokeServer(code) end)
-        if ok and res and (string.find(tostring(res), "Success", 1, true) or string.find(tostring(res), "Redeemed", 1, true)) then
+        if ok and res and (string.find(string.lower(tostring(res)), "success", 1, true) or string.find(string.lower(tostring(res)), "redeemed", 1, true)) then
             applied = applied + 1
         end
     end
-    notify("2x EXP Codes", "Tried " .. #codes .. " codes (" .. applied .. " newly redeemed).")
+    notify("2x EXP Codes", "Checked " .. #codes .. " codes (" .. applied .. " newly redeemed).")
 end)
 addToggle(tabMain, "Auto Superhuman / Style Path", "AutoSuperhuman")
 addToggle(tabMain, "Auto Second Sea (Lv.700 Chain)", "AutoSecondSea")
@@ -1158,10 +1214,9 @@ table.insert(connections, RunService.Heartbeat:Connect(function()
     end
 end))
 
--- Stepped: Noclip
+-- Stepped: Noclip (ONLY when NoclipEnabled is explicitly ON)
 table.insert(connections, RunService.Stepped:Connect(function()
-    local needNoclip = Config.NoclipEnabled or Config.AutoFarmLevel or Config.AutoRaid or Config.AutoBounty or Config.AutoSeaBeast
-    if not needNoclip then return end
+    if not Config.NoclipEnabled then return end
     local char, hrp = getChar()
     if char and hrp then
         for _, p in ipairs(char:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide = false end end
