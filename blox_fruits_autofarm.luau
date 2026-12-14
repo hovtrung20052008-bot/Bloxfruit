@@ -78,7 +78,7 @@ local Config = {
     RunLegacyRoutine  = false,
     TweenSpeed        = 300,
     FarmHeight        = 15,
-    FruitFinishHPPercent = 25,
+    FruitFinishHPPercent = 35,
     MaxLevel          = 2650,
 
     -- Sea Events / Raiding
@@ -334,15 +334,18 @@ end
 local lastFruitSkill = 0
 local fruitSkillIdx = 1
 local FRUIT_KEYS = {"Z", "X", "C", "V"}
-local function useFruitSkills()
-    if os.clock() - lastFruitSkill < 0.35 then return end
+local function useFruitSkills(targetPos)
+    if targetPos and workspace.CurrentCamera then
+        workspace.CurrentCamera.CFrame = CFrame.new(workspace.CurrentCamera.CFrame.Position, targetPos)
+    end
+    if os.clock() - lastFruitSkill < 0.18 then return end
     lastFruitSkill = os.clock()
     local key = FRUIT_KEYS[fruitSkillIdx]
     fruitSkillIdx = (fruitSkillIdx % #FRUIT_KEYS) + 1
     pcall(function()
         local kc = Enum.KeyCode[key]
         VirtualInputManager:SendKeyEvent(true, kc, false, game)
-        task.wait(0.05)
+        task.wait(0.06)
         VirtualInputManager:SendKeyEvent(false, kc, false, game)
     end)
 end
@@ -372,9 +375,21 @@ local function attackTarget(mob)
 
     local activeWeapon = Config.FarmWeapon
     local useFruitFinish = false
+    local enemies = workspace:FindFirstChild("Enemies")
+
     if Config.FarmWeapon == "Devil Fruit" and isNonMeleeFruit() and mHum and mHum.MaxHealth > 0 then
-        local hpPct = (mHum.Health / mHum.MaxHealth) * 100
-        if hpPct > Config.FruitFinishHPPercent then
+        local lowestPct = (mHum.Health / mHum.MaxHealth) * 100
+        if enemies then
+            for _, e in ipairs(enemies:GetChildren()) do
+                local eHrp = e:FindFirstChild("HumanoidRootPart")
+                local eHum = e:FindFirstChildOfClass("Humanoid")
+                if eHrp and eHum and eHum.Health > 0 and eHum.MaxHealth > 0 and (eHrp.Position - mHrp.Position).Magnitude <= 45 then
+                    local pct = (eHum.Health / eHum.MaxHealth) * 100
+                    if pct < lowestPct then lowestPct = pct end
+                end
+            end
+        end
+        if lowestPct > Config.FruitFinishHPPercent then
             activeWeapon = "Melee"
         else
             activeWeapon = "Devil Fruit"
@@ -392,14 +407,13 @@ local function attackTarget(mob)
     end
 
     if useFruitFinish then
-        useFruitSkills()
+        useFruitSkills(mHrp.Position)
         if tool then pcall(function() tool:Activate() end) end
         return
     end
 
     if Config.FastAttack and RegisterAttack and RegisterHit and activeWeapon ~= "Gun" then
         local hits = {}
-        local enemies = workspace:FindFirstChild("Enemies")
         if enemies then
             for _, e in ipairs(enemies:GetChildren()) do
                 local eHrp = e:FindFirstChild("HumanoidRootPart")
