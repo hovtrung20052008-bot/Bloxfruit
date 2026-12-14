@@ -304,4 +304,53 @@ GameData.RewardRemotes = {
     {Remote = "CommF_", Args = {"ClaimEventReward"}},
 }
 
+-- Fighting style & item unlock definitions
+GameData.StyleUnlocks = {
+    Superhuman = {
+        RequiredStyles = {
+            {Name = "Dark Step",     BuyArg = {"BuyBlackLeg"},      TargetMastery = 300},
+            {Name = "Electric",      BuyArg = {"BuyElectro"},       TargetMastery = 300},
+            {Name = "Water Kung Fu", BuyArg = {"BuyFishmanKarate"}, TargetMastery = 300},
+            {Name = "Dragon Breath", BuyArg = {"BlackbeardReward", "DragonClaw", "2"}, TargetMastery = 300},
+        },
+        FinalBuyArg = {"BuySuperhuman"},
+        NPC = Vector3.new(1375, 247, -5187),
+    },
+    DeathStep     = {BuyArg = {"BuyDeathStep"},     NPC = Vector3.new(6350, 297, -6788)},
+    Sharkman      = {BuyArg = {"BuySharkmanKarate"},NPC = Vector3.new(-2604, 239, -10891)},
+    ElectricClaw  = {BuyArg = {"BuyElectricClaw"},  NPC = Vector3.new(-10371, 331, -10131)},
+    DragonTalon   = {BuyArg = {"BuyDragonTalon"},   NPC = Vector3.new(5662, 1211, 865)},
+}
+
+GameData.ItemUnlocks = {
+    Saber      = {Region = 1, Boss = "Saber Expert",     Spawn = Vector3.new(-1402, 29, 8)},
+    Pole       = {Region = 1, Boss = "Thunder God",      Spawn = Vector3.new(-7917, 5616, -2277)},
+    Wando      = {Region = 2, Dealer = "Legendary Sword Dealer", BuyArg = {"LegendarySwordDealer", "1"}},
+    Rengoku    = {Region = 2, Boss = "Awakened Ice Admiral", Spawn = Vector3.new(6473, 297, -6944)},
+    Tushita    = {Region = 3, Boss = "Longma",           Spawn = Vector3.new(-10218, 332, -9444)},
+    CDK        = {Region = 3, Remote = {"CDKQuest", "Progress", "Good"}},
+    SoulGuitar = {Region = 3, Remote = {"soulGuitarPuzzle", "Check"}},
+}
+
+GameData.FruitTiers = {
+    Good  = {"Kitsune", "Dragon", "Leopard", "Dough", "Venom", "Spirit", "Control", "T-Rex", "Mammoth", "Buddha", "Portal", "Rumble", "Magma", "Light"},
+    Trash = {"Rocket", "Spin", "Chop", "Spring", "Bomb", "Smoke", "Spike"},
+}
+
+GameData.SeaEventsData = {
+    HauntedCastleNPC = Vector3.new(-9515, 164, 5786),
+    BoneMobNames     = {"Reborn Skeleton", "Living Zombie", "Demonic Soul", "Posessed Mummy"},
+    EliteHunters     = {"Deandre", "Urban", "Diablo"},
+    EliteNPC         = Vector3.new(-5418, 314, -2823),
+    CakePrinceBoss   = "Cake Prince",
+    DoughKingBoss    = "Dough King",
+    RipIndraBoss     = "rip_indra True Form",
+    FactoryCore      = "Core",
+    FactoryPos       = Vector3.new(448, 199, -441),
+    LeviathanName    = "Leviathan",
+    LeviathanHeart   = "LeviathanHeart",
+    LawBoss          = "Order",
+    LawRoomPos       = Vector3.new(-5561, 313, -2966),
+}
+
 return GameData
