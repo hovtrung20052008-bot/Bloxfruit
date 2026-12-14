@@ -197,34 +197,28 @@ local function getChar()
     return char, hrp, hum
 end
 
-local function setAntiGravity(enabled)
-    local _, hrp, hum = getChar()
+local function setFlightState(flying)
+    local char, hrp, hum = getChar()
     if not hrp then return end
     local bv = hrp:FindFirstChild("BloxHubAntiGrav")
-    local bg = hrp:FindFirstChild("BloxHubUpright")
-    if enabled then
-        if hum then hum.PlatformStand = false end
+    if flying then
+        if hum then hum.PlatformStand = true end
         if not bv then
             bv = Instance.new("BodyVelocity")
             bv.Name = "BloxHubAntiGrav"
             bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
-            bv.P = 2000
+            bv.P = 2500
             bv.Velocity = Vector3.zero
             bv.Parent = hrp
         end
-        if not bg then
-            bg = Instance.new("BodyGyro")
-            bg.Name = "BloxHubUpright"
-            bg.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
-            bg.P = 5000
-            bg.CFrame = CFrame.new(hrp.Position)
-            bg.Parent = hrp
+        if char then
+            for _, p in ipairs(char:GetDescendants()) do
+                if p:IsA("BasePart") then p.CanCollide = false end
+            end
         end
     else
-        hrp.Anchored = false
         if hum then hum.PlatformStand = false end
         if bv then bv:Destroy() end
-        if bg then bg:Destroy() end
     end
 end
 
@@ -235,13 +229,14 @@ local function stopTween()
     end
     lastTweenPos = nil
     steadyHoverPos = nil
-    setAntiGravity(false)
+    local _, hrp = getChar()
+    if hrp then hrp.Anchored = false end
+    setFlightState(false)
 end
 
 local function tweenTo(cf)
     local _, hrp = getChar()
     if not hrp then return false end
-    setAntiGravity(true)
     local targetPos = cf.Position
     local uprightCF = CFrame.new(targetPos)
     local d = (hrp.Position - targetPos).Magnitude
@@ -252,6 +247,7 @@ local function tweenTo(cf)
         end
         lastTweenPos = nil
         steadyHoverPos = targetPos
+        setFlightState(false)
         hrp.CFrame = uprightCF
         hrp.Anchored = true
         hrp.AssemblyLinearVelocity = Vector3.zero
@@ -260,6 +256,7 @@ local function tweenTo(cf)
     end
     hrp.Anchored = false
     steadyHoverPos = nil
+    setFlightState(true)
     if activeTween and activeTween.PlaybackState == Enum.PlaybackState.Playing and lastTweenPos and (lastTweenPos - targetPos).Magnitude < 16 then
         return false
     end
@@ -1611,25 +1608,29 @@ task.spawn(function()
             end
 
             if Config.FruitSniper then
-                -- 1) Snipe every physical fruit spawned on the map
+                -- 1) Snipe only REAL spawned physical fruits on the map (skip statue/map props)
                 local _, hrp = getChar()
                 if hrp then
                     for _, obj in ipairs(workspace:GetChildren()) do
-                        if (obj:IsA("Tool") or obj:IsA("Model")) and (string.find(obj.Name, "Fruit", 1, true) or obj:FindFirstChild("Fruit")) then
-                            local handle = obj:FindFirstChild("Handle") or obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart")
-                            if handle then
-                                statusText = "Sniping Map Fruit: " .. obj.Name
-                                tweenTo(handle.CFrame)
-                                if (hrp.Position - handle.Position).Magnitude <= 18 then
-                                    if firetouchinterest then
-                                        pcall(function()
-                                            firetouchinterest(hrp, handle, 0)
-                                            firetouchinterest(hrp, handle, 1)
-                                        end)
+                        local isRealClass = obj:IsA("Tool") or (obj:IsA("Model") and string.match(obj.Name, "Fruit$"))
+                        if isRealClass and string.find(obj.Name, "Fruit", 1, true) then
+                            local handle = obj:FindFirstChild("Handle")
+                            if handle and handle:IsA("BasePart") then
+                                local hasTouch = handle:FindFirstChildOfClass("TouchTransmitter") ~= nil
+                                if obj:IsA("Tool") or hasTouch or not handle.Anchored then
+                                    statusText = "Sniping Map Fruit: " .. obj.Name
+                                    tweenTo(handle.CFrame)
+                                    if (hrp.Position - handle.Position).Magnitude <= 18 then
+                                        if firetouchinterest then
+                                            pcall(function()
+                                                firetouchinterest(hrp, handle, 0)
+                                                firetouchinterest(hrp, handle, 1)
+                                            end)
+                                        end
+                                        notify("Fruit Sniper", "Collected " .. obj.Name .. " from map!")
                                     end
-                                    notify("Fruit Sniper", "Collected " .. obj.Name .. " from map!")
+                                    break
                                 end
-                                break
                             end
                         end
                     end
