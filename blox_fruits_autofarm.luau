@@ -898,6 +898,63 @@ task.spawn(function()
                 for _, args in ipairs(GameData.StyleUnlocks.Superhuman.BuyArgs or {}) do pcall(function() CommF_:InvokeServer(unpack(args)) end) end
             end
 
+            if Config.RunLegacyRoutine then
+                worked = true
+                local r = Config.LegacyRoutine
+                statusText = "Legacy: " .. r
+                if r == "Bartilo" then
+                    pcall(function() CommF_:InvokeServer("BartiloQuestProgress", "Bartilo") end)
+                elseif r == "Rip Indra" then
+                    local b = findNearestEnemy("rip_indra True Form") or findNearestEnemy("rip_indra")
+                    if b then tweenTo(b.HumanoidRootPart.CFrame * CFrame.new(0, 18, 0)); attackTarget(b) end
+                elseif r == "Factory" then
+                    local core = findNearestEnemy("Core")
+                    if core then tweenTo(core.HumanoidRootPart.CFrame * CFrame.new(0, 12, 0)); attackTarget(core) end
+                elseif r == "Shanks" then
+                    local b = findNearestEnemy("Saber Expert")
+                    if b then tweenTo(b.HumanoidRootPart.CFrame * CFrame.new(0, 15, 0)); attackTarget(b) end
+                elseif r == "Cake Prince" then
+                    local b = findNearestEnemy("Cake Prince")
+                    if b then tweenTo(b.HumanoidRootPart.CFrame * CFrame.new(0, 18, 0)); attackTarget(b) end
+                elseif r == "Auto Law" then
+                    pcall(function() CommF_:InvokeServer("BlackbeardReward", "Microchip", "2") end)
+                    local b = findNearestEnemy("Order")
+                    if b then tweenTo(b.HumanoidRootPart.CFrame * CFrame.new(0, 18, 0)); attackTarget(b) end
+                elseif r == "Phoenix" then
+                    pcall(function() CommF_:InvokeServer("RaidsNpc", "Select", "Phoenix") end)
+                end
+                return
+            end
+
+            if Config.AutoEliteHunter then
+                worked = true
+                pcall(function() CommF_:InvokeServer("EliteHunter") end)
+                for _, en in ipairs({"Deandre", "Urban", "Diablo"}) do
+                    local m = findNearestEnemy(en)
+                    if m then
+                        statusText = "Elite: " .. en
+                        tweenTo(m.HumanoidRootPart.CFrame * CFrame.new(0, Config.FarmHeight, 0))
+                        attackTarget(m)
+                        return
+                    end
+                end
+            end
+
+            if Config.AutoPlayerHunter then
+                worked = true
+                pcall(function() CommF_:InvokeServer("PlayerHunter") end)
+                for _, p in ipairs(Players:GetPlayers()) do
+                    if p ~= LocalPlayer and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+                        local hum = p.Character:FindFirstChildOfClass("Humanoid")
+                        if hum and hum.Health > 0 then
+                            tweenTo(p.Character.HumanoidRootPart.CFrame * CFrame.new(0, 6, 4))
+                            attackTarget(p.Character)
+                            return
+                        end
+                    end
+                end
+            end
+
             if Config.KillAura then
                 worked = true
                 local e = findNearestEnemy(nil)
@@ -1014,6 +1071,65 @@ task.spawn(function()
                 end
             end
 
+            if Config.AutoFarmFactory then
+                local core = findNearestEnemy("Core")
+                if core then
+                    statusText = "Factory Core"
+                    tweenTo(core.HumanoidRootPart.CFrame * CFrame.new(0, 12, 0))
+                    attackTarget(core)
+                end
+            end
+
+            if Config.AutoCakePrince then
+                local cp = findNearestEnemy("Cake Prince")
+                if cp then
+                    statusText = "Cake Prince"
+                    tweenTo(cp.HumanoidRootPart.CFrame * CFrame.new(0, 18, 0))
+                    attackTarget(cp)
+                end
+            end
+
+            if Config.AutoTerrorshark then
+                local ts = findNearestEnemy("Terrorshark")
+                if ts then
+                    statusText = "Terrorshark"
+                    tweenTo(ts.HumanoidRootPart.CFrame * CFrame.new(0, 28, 0))
+                    attackTarget(ts)
+                end
+            end
+
+            if Config.AutoShipRaid then
+                local shipMob = findNearestEnemy("Brigade") or findNearestEnemy("PirateBrigade") or findNearestEnemy("GrandBrigade")
+                if shipMob then
+                    statusText = "Ship Raid: " .. shipMob.Name
+                    tweenTo(shipMob.HumanoidRootPart.CFrame * CFrame.new(0, 25, 0))
+                    attackTarget(shipMob)
+                end
+            end
+
+            if Config.AutoLeviathan then
+                local lev = findNearestEnemy("Leviathan")
+                if lev then
+                    statusText = "Leviathan"
+                    tweenTo(lev.HumanoidRootPart.CFrame * CFrame.new(0, 35, 0))
+                    attackTarget(lev)
+                end
+            end
+
+            if Config.AutoMirageAzure then
+                local map = workspace:FindFirstChild("Map")
+                local mirage = map and map:FindFirstChild("Mirage Island")
+                if mirage then
+                    for _, d in ipairs(mirage:GetDescendants()) do
+                        if d:IsA("BasePart") and (string.find(d.Name, "Gear", 1, true) or string.find(d.Name, "Azure", 1, true)) then
+                            statusText = "Mirage/Azure: " .. d.Name
+                            tweenTo(d.CFrame)
+                            task.wait(0.3)
+                        end
+                    end
+                end
+            end
+
             if Config.FruitSniper then
                 local ok, stock = pcall(function() return CommF_:InvokeServer("GetFruits") end)
                 if ok and type(stock) == "table" then
@@ -1026,15 +1142,44 @@ task.spawn(function()
                 end
             end
 
-            if Config.AutoStoreFruit then
+            if Config.AutoStoreFruit or Config.AutoEatFruit or Config.DeleteRandomFruit then
                 for _, cont in ipairs({LocalPlayer:FindFirstChild("Backpack"), LocalPlayer.Character}) do
                     if cont then
                         for _, t in ipairs(cont:GetChildren()) do
                             if t:IsA("Tool") and string.find(t.Name, "Fruit", 1, true) then
-                                pcall(function() CommF_:InvokeServer("StoreFruit", t:GetAttribute("OriginalName") or t.Name, t) end)
+                                local fname = t:GetAttribute("OriginalName") or t.Name
+                                if Config.AutoStoreFruit then
+                                    pcall(function() CommF_:InvokeServer("StoreFruit", fname, t) end)
+                                end
+                                if Config.AutoEatFruit and string.find(string.lower(fname), string.lower(Config.SniperTargetFruit), 1, true) then
+                                    local _, _, hum = getChar()
+                                    if hum then hum:EquipTool(t); pcall(function() t:Activate() end) end
+                                end
+                                if Config.DeleteRandomFruit then
+                                    for _, trash in ipairs({"Rocket", "Spin", "Chop", "Spring", "Bomb", "Smoke", "Spike"}) do
+                                        if string.find(fname, trash, 1, true) then
+                                            pcall(function() t:Destroy() end)
+                                            break
+                                        end
+                                    end
+                                end
                             end
                         end
                     end
+                end
+            end
+
+            if Config.AutoBuyStyles and GameData.StyleUnlocks then
+                for _, su in pairs(GameData.StyleUnlocks) do
+                    for _, args in ipairs(su.BuyArgs or {}) do
+                        pcall(function() CommF_:InvokeServer(unpack(args)) end)
+                    end
+                end
+            end
+
+            if Config.AutoBuyItems and GameData.ItemUnlocks then
+                for _, iu in pairs(GameData.ItemUnlocks) do
+                    if iu.BuyArg then pcall(function() CommF_:InvokeServer(unpack(iu.BuyArg)) end) end
                 end
             end
 
