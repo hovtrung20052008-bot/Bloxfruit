@@ -165,7 +165,6 @@ local alive = true
 local activeTween = nil
 local lastTweenPos = nil
 local steadyHoverPos = nil
-local steadyHoverCF = nil
 local acceptedQuestKey = nil
 local connections = {}
 local toggleRefreshers = {}
@@ -235,7 +234,6 @@ local function stopTween()
     end
     lastTweenPos = nil
     steadyHoverPos = nil
-    steadyHoverCF = nil
     setAntiGravity(false)
 end
 
@@ -244,7 +242,7 @@ local function tweenTo(cf)
     if not hrp then return false end
     setAntiGravity(true)
     local targetPos = cf.Position
-    local uprightCF = cf
+    local uprightCF = CFrame.new(targetPos)
     local d = (hrp.Position - targetPos).Magnitude
     if d <= 20 then
         if activeTween then
@@ -253,7 +251,6 @@ local function tweenTo(cf)
         end
         lastTweenPos = nil
         steadyHoverPos = targetPos
-        steadyHoverCF = uprightCF
         hrp.CFrame = uprightCF
         hrp.Anchored = true
         hrp.AssemblyLinearVelocity = Vector3.zero
@@ -262,7 +259,6 @@ local function tweenTo(cf)
     end
     hrp.Anchored = false
     steadyHoverPos = nil
-    steadyHoverCF = nil
     if activeTween and activeTween.PlaybackState == Enum.PlaybackState.Playing and lastTweenPos and (lastTweenPos - targetPos).Magnitude < 16 then
         return false
     end
@@ -1285,7 +1281,7 @@ table.insert(connections, RunService.Heartbeat:Connect(function()
     local _, hrp = getChar()
     if hrp then
         if (hrp.Position - steadyHoverPos).Magnitude > 0.35 then
-            hrp.CFrame = steadyHoverCF or CFrame.new(steadyHoverPos)
+            hrp.CFrame = CFrame.new(steadyHoverPos)
         end
         hrp.AssemblyLinearVelocity = Vector3.zero
         hrp.AssemblyAngularVelocity = Vector3.zero
@@ -1475,10 +1471,8 @@ task.spawn(function()
                     end
                     local e = findNearestEnemy(bestQ.Mob)
                     local surfaceFinish = e and shouldUseFruitFinish(e)
-                    local hoverPos = surfaceFinish and (bestQ.Spawn + Vector3.new(0, 3, 5)) or (bestQ.Spawn + Vector3.new(0, Config.FarmHeight, 0))
-                    local lookTarget = Vector3.new(bestQ.Spawn.X, hoverPos.Y, bestQ.Spawn.Z)
-                    local hoverCF = ((lookTarget - hoverPos).Magnitude > 0.5) and CFrame.new(hoverPos, lookTarget) or CFrame.new(hoverPos)
-                    local atSpot = tweenTo(hoverCF)
+                    local hoverPos = surfaceFinish and (bestQ.Spawn + Vector3.new(0, 4, 6)) or (bestQ.Spawn + Vector3.new(0, Config.FarmHeight, 0))
+                    local atSpot = tweenTo(CFrame.new(hoverPos))
                     if atSpot then
                         bringMobs(bestQ.Mob, bestQ.Spawn)
                         if e then
