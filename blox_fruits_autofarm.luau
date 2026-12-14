@@ -74,6 +74,7 @@ local Config = {
     RunLegacyRoutine  = false,
     TweenSpeed        = 300,
     FarmHeight        = 15,
+    FruitFinishHPPercent = 25,
     MaxLevel          = 2650,
 
     -- Sea Events / Raiding
@@ -240,10 +241,17 @@ local WEAPON_TIPS = {
     ["Devil Fruit"] = "Blox Fruit",
 }
 
-local function equipWeapon()
+-- Fruits that have their own built-in M1 melee clicks
+local MELEE_M1_FRUITS = {
+    ["Light"] = true, ["Ice"] = true, ["Buddha"] = true, ["Kitsune"] = true,
+    ["Leopard"] = true, ["Dough"] = true, ["T-Rex"] = true, ["Mammoth"] = true,
+    ["Dragon"] = true, ["Gas"] = true, ["Yeti"] = true, ["Blade"] = true, ["Eagle"] = true,
+}
+
+local function equipWeapon(weaponOverride)
     local char, _, hum = getChar()
     if not char or not hum then return nil end
-    local tip = WEAPON_TIPS[Config.FarmWeapon] or "Melee"
+    local tip = WEAPON_TIPS[weaponOverride or Config.FarmWeapon] or "Melee"
     for _, t in ipairs(char:GetChildren()) do
         if t:IsA("Tool") and (t.ToolTip == tip or (tip == "Melee" and t.ToolTip == "")) then return t end
     end
@@ -257,6 +265,35 @@ local function equipWeapon()
         end
     end
     return char:FindFirstChildOfClass("Tool")
+end
+
+local function isNonMeleeFruit()
+    local d = LocalPlayer:FindFirstChild("Data")
+    local df = d and d:FindFirstChild("DevilFruit")
+    local fruitName = df and tostring(df.Value) or ""
+    if fruitName == "" then return false end
+    for meleeName, _ in pairs(MELEE_M1_FRUITS) do
+        if string.find(string.lower(fruitName), string.lower(meleeName), 1, true) then
+            return false
+        end
+    end
+    return true
+end
+
+local lastFruitSkill = 0
+local fruitSkillIdx = 1
+local FRUIT_KEYS = {"Z", "X", "C", "V"}
+local function useFruitSkills()
+    if os.clock() - lastFruitSkill < 0.35 then return end
+    lastFruitSkill = os.clock()
+    local key = FRUIT_KEYS[fruitSkillIdx]
+    fruitSkillIdx = (fruitSkillIdx % #FRUIT_KEYS) + 1
+    pcall(function()
+        local kc = Enum.KeyCode[key]
+        VirtualInputManager:SendKeyEvent(true, kc, false, game)
+        task.wait(0.05)
+        VirtualInputManager:SendKeyEvent(false, kc, false, game)
+    end)
 end
 
 local lastHaki = 0
@@ -279,8 +316,22 @@ end
 local function attackTarget(mob)
     if not mob or not mob.Parent then return end
     local mHrp = mob:FindFirstChild("HumanoidRootPart") or mob.PrimaryPart
+    local mHum = mob:FindFirstChildOfClass("Humanoid")
     if not mHrp then return end
-    local tool = equipWeapon()
+
+    local activeWeapon = Config.FarmWeapon
+    local useFruitFinish = false
+    if Config.FarmWeapon == "Devil Fruit" and isNonMeleeFruit() and mHum and mHum.MaxHealth > 0 then
+        local hpPct = (mHum.Health / mHum.MaxHealth) * 100
+        if hpPct > Config.FruitFinishHPPercent then
+            activeWeapon = "Melee"
+        else
+            activeWeapon = "Devil Fruit"
+            useFruitFinish = true
+        end
+    end
+
+    local tool = equipWeapon(activeWeapon)
     ensureHaki()
 
     if Config.AttackThroughWalls then
@@ -289,7 +340,13 @@ local function attackTarget(mob)
         mHrp.CanCollide = false
     end
 
-    if Config.FastAttack and RegisterAttack and RegisterHit and Config.FarmWeapon ~= "Gun" then
+    if useFruitFinish then
+        useFruitSkills()
+        if tool then pcall(function() tool:Activate() end) end
+        return
+    end
+
+    if Config.FastAttack and RegisterAttack and RegisterHit and activeWeapon ~= "Gun" then
         local hits = {}
         local enemies = workspace:FindFirstChild("Enemies")
         if enemies then
@@ -713,6 +770,7 @@ tabButtons["Main / Farming"].TextColor3 = Color3.fromRGB(255, 255, 255)
 -- 1. MAIN / FARMING
 addSection(tabMain, "Farming & Weapon Selection")
 addDropdown(tabMain, "Farm Selection", {"Melee", "Sword", "Gun", "Devil Fruit"}, "FarmWeapon")
+addSlider(tabMain, "Fruit Finish HP % (Non-Melee)", 5, 60, "FruitFinishHPPercent")
 addToggle(tabMain, "Auto Farm Level (Lv.1 -> Max)", "AutoFarmLevel")
 addToggle(tabMain, "Fast Attack (Client M1/Skill)", "FastAttack")
 addToggle(tabMain, "Auto Quest (Accept & Turn-in)", "AutoQuest")
