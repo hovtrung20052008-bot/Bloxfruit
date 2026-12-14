@@ -301,21 +301,21 @@ local MELEE_M1_FRUITS = {
 
 local function equipWeapon(weaponOverride)
     local char, _, hum = getChar()
-    if not char or not hum then return nil end
+    if not char or not hum then return nil, false end
     local tip = WEAPON_TIPS[weaponOverride or Config.FarmWeapon] or "Melee"
     for _, t in ipairs(char:GetChildren()) do
-        if t:IsA("Tool") and t.ToolTip == tip then return t end
+        if t:IsA("Tool") and t.ToolTip == tip then return t, false end
     end
     local bp = LocalPlayer:FindFirstChild("Backpack")
     if bp then
         for _, t in ipairs(bp:GetChildren()) do
             if t:IsA("Tool") and t.ToolTip == tip then
                 hum:EquipTool(t)
-                return t
+                return t, true
             end
         end
     end
-    return char:FindFirstChildOfClass("Tool")
+    return char:FindFirstChildOfClass("Tool"), false
 end
 
 local function isNonMeleeFruit()
@@ -334,18 +334,27 @@ end
 local lastFruitSkill = 0
 local fruitSkillIdx = 1
 local FRUIT_KEYS = {"Z", "X", "C", "V"}
-local function useFruitSkills(targetPos)
-    if targetPos and workspace.CurrentCamera then
-        workspace.CurrentCamera.CFrame = CFrame.new(workspace.CurrentCamera.CFrame.Position, targetPos)
+local function useFruitSkills(targetPos, fruitTool)
+    local cam = workspace.CurrentCamera
+    if targetPos and cam then
+        cam.CFrame = CFrame.new(cam.CFrame.Position, targetPos)
+        local vp = cam.ViewportSize
+        pcall(function() VirtualInputManager:SendMouseMoveEvent(vp.X / 2, vp.Y / 2, game) end)
     end
-    if os.clock() - lastFruitSkill < 0.18 then return end
+    if fruitTool then
+        local rem = fruitTool:FindFirstChild("RemoteEvent")
+        if rem then
+            pcall(function() rem:FireServer(targetPos) end)
+        end
+    end
+    if os.clock() - lastFruitSkill < 0.16 then return end
     lastFruitSkill = os.clock()
     local key = FRUIT_KEYS[fruitSkillIdx]
     fruitSkillIdx = (fruitSkillIdx % #FRUIT_KEYS) + 1
     pcall(function()
         local kc = Enum.KeyCode[key]
         VirtualInputManager:SendKeyEvent(true, kc, false, game)
-        task.wait(0.06)
+        task.wait(0.08)
         VirtualInputManager:SendKeyEvent(false, kc, false, game)
     end)
 end
@@ -397,7 +406,8 @@ local function attackTarget(mob)
         end
     end
 
-    local tool = equipWeapon(activeWeapon)
+    local tool, justEquipped = equipWeapon(activeWeapon)
+    if justEquipped then task.wait(0.06) end
     ensureHaki()
 
     if Config.AttackThroughWalls then
@@ -407,7 +417,7 @@ local function attackTarget(mob)
     end
 
     if useFruitFinish then
-        useFruitSkills(mHrp.Position)
+        useFruitSkills(mHrp.Position, tool)
         if tool then pcall(function() tool:Activate() end) end
         return
     end
