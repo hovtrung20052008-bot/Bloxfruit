@@ -1039,45 +1039,45 @@ for _, statDef in ipairs({
     end)
 end
 
-addSection(tabStatsShop, "Remote Shop (Buy Without Traveling)")
+addSection(tabStatsShop, "Shop (Travel to Seller & Buy)")
 local SHOP_CATALOG = {
     Melee = {
-        ["Dark Step"]       = {Beli = 150000,  Frags = 0,    Args = {"BuyBlackLeg"}},
-        ["Electric"]        = {Beli = 500000,  Frags = 0,    Args = {"BuyElectro"}},
-        ["Water Kung Fu"]   = {Beli = 750000,  Frags = 0,    Args = {"BuyFishmanKarate"}},
-        ["Dragon Breath"]   = {Beli = 0,       Frags = 1500, Args = {"BlackbeardReward", "DragonClaw", "2"}},
-        ["Superhuman"]      = {Beli = 3000000, Frags = 0,    Args = {"BuySuperhuman"}},
-        ["Death Step"]      = {Beli = 2500000, Frags = 5000, Args = {"BuyDeathStep"}},
-        ["Sharkman Karate"] = {Beli = 2500000, Frags = 5000, Args = {"BuySharkmanKarate"}},
-        ["Electric Claw"]   = {Beli = 3000000, Frags = 5000, Args = {"BuyElectricClaw"}},
-        ["Dragon Talon"]    = {Beli = 3000000, Frags = 5000, Args = {"BuyDragonTalon"}},
-        ["Godhuman"]        = {Beli = 5000000, Frags = 5000, Args = {"BuyGodhuman"}},
+        ["Dark Step"]       = {Beli = 150000,  Frags = 0,    Pos = Vector3.new(-1179, 14, 3832),     Args = {"BuyBlackLeg"}},
+        ["Electric"]        = {Beli = 500000,  Frags = 0,    Pos = Vector3.new(-5380, 13, -2148),    Args = {"BuyElectro"}},
+        ["Water Kung Fu"]   = {Beli = 750000,  Frags = 0,    Pos = Vector3.new(61569, 18, 1020),     Args = {"BuyFishmanKarate"}},
+        ["Dragon Breath"]   = {Beli = 0,       Frags = 1500, Pos = Vector3.new(708, 185, 650),       Args = {"BlackbeardReward", "DragonClaw", "2"}},
+        ["Superhuman"]      = {Beli = 3000000, Frags = 0,    Pos = Vector3.new(1375, 247, -5187),    Args = {"BuySuperhuman"}},
+        ["Death Step"]      = {Beli = 2500000, Frags = 5000, Pos = Vector3.new(6350, 297, -6788),    Args = {"BuyDeathStep"}},
+        ["Sharkman Karate"] = {Beli = 2500000, Frags = 5000, Pos = Vector3.new(-2604, 239, -10891),  Args = {"BuySharkmanKarate"}},
+        ["Electric Claw"]   = {Beli = 3000000, Frags = 5000, Pos = Vector3.new(-10371, 331, -10131), Args = {"BuyElectricClaw"}},
+        ["Dragon Talon"]    = {Beli = 3000000, Frags = 5000, Pos = Vector3.new(5662, 1211, 865),     Args = {"BuyDragonTalon"}},
+        ["Godhuman"]        = {Beli = 5000000, Frags = 5000, Pos = Vector3.new(-13776, 334, -9876),  Args = {"BuyGodhuman"}},
     },
     Sword = {
-        ["Katana"]            = {Beli = 1000,    Frags = 0, Args = {"BuyItem", "Katana"}},
-        ["Cutlass"]           = {Beli = 1000,    Frags = 0, Args = {"BuyItem", "Cutlass"}},
-        ["Dual Katana"]       = {Beli = 12000,   Frags = 0, Args = {"BuyItem", "Dual Katana"}},
-        ["Iron Mace"]         = {Beli = 25000,   Frags = 0, Args = {"BuyItem", "Iron Mace"}},
-        ["Shark Saw"]         = {Beli = 50000,   Frags = 0, Args = {"BuyItem", "Shark Saw"}},
-        ["Triple Katana"]     = {Beli = 60000,   Frags = 0, Args = {"BuyItem", "Triple Katana"}},
-        ["Pipe"]              = {Beli = 100000,  Frags = 0, Args = {"BuyItem", "Pipe"}},
-        ["Dual-Headed Blade"] = {Beli = 400000,  Frags = 0, Args = {"BuyItem", "Dual-Headed Blade"}},
-        ["Soul Cane"]         = {Beli = 750000,  Frags = 0, Args = {"BuyItem", "Soul Cane"}},
-        ["Bisento"]           = {Beli = 1200000, Frags = 0, Args = {"BuyItem", "Bisento"}},
-        ["True Triple Katana"]= {Beli = 2000000, Frags = 0, Args = {"MysteriousMan", "2"}},
+        ["Katana"]            = {Beli = 1000,    Frags = 0, Pos = Vector3.new(1080, 16, 1465),    Args = {"BuyItem", "Katana"}},
+        ["Cutlass"]           = {Beli = 1000,    Frags = 0, Pos = Vector3.new(-1135, 14, 3832),   Args = {"BuyItem", "Cutlass"}},
+        ["Dual Katana"]       = {Beli = 12000,   Frags = 0, Pos = Vector3.new(-1135, 14, 3832),   Args = {"BuyItem", "Dual Katana"}},
+        ["Iron Mace"]         = {Beli = 25000,   Frags = 0, Pos = Vector3.new(-1135, 14, 3832),   Args = {"BuyItem", "Iron Mace"}},
+        ["Shark Saw"]         = {Beli = 50000,   Frags = 0, Pos = Vector3.new(-4918, 42, 4340),   Args = {"BuyItem", "Shark Saw"}},
+        ["Triple Katana"]     = {Beli = 60000,   Frags = 0, Pos = Vector3.new(-4918, 42, 4340),   Args = {"BuyItem", "Triple Katana"}},
+        ["Pipe"]              = {Beli = 100000,  Frags = 0, Pos = Vector3.new(-4918, 42, 4340),   Args = {"BuyItem", "Pipe"}},
+        ["Dual-Headed Blade"] = {Beli = 400000,  Frags = 0, Pos = Vector3.new(-4918, 42, 4340),   Args = {"BuyItem", "Dual-Headed Blade"}},
+        ["Soul Cane"]         = {Beli = 750000,  Frags = 0, Pos = Vector3.new(-5379, 13, 8485),   Args = {"BuyItem", "Soul Cane"}},
+        ["Bisento"]           = {Beli = 1200000, Frags = 0, Pos = Vector3.new(-4955, 295, -2640), Args = {"BuyItem", "Bisento"}},
+        ["True Triple Katana"]= {Beli = 2000000, Frags = 0, Pos = Vector3.new(-12550, 337, -7505),Args = {"MysteriousMan", "2"}},
     },
     Item = {
-        ["Buso Haki"]         = {Beli = 25000,   Frags = 0,    Args = {"BuyHaki", "Buso"}},
-        ["Geppo"]             = {Beli = 10000,   Frags = 0,    Args = {"BuyHaki", "Geppo"}},
-        ["Soru"]              = {Beli = 100000,  Frags = 0,    Args = {"BuyHaki", "Soru"}},
-        ["Observation Haki"]  = {Beli = 750000,  Frags = 0,    Args = {"KenTalk", "Buy"}},
-        ["Slingshot"]         = {Beli = 5000,    Frags = 0,    Args = {"BuyItem", "Slingshot"}},
-        ["Musket"]            = {Beli = 8000,    Frags = 0,    Args = {"BuyItem", "Musket"}},
-        ["Flintlock"]         = {Beli = 10500,   Frags = 0,    Args = {"BuyItem", "Flintlock"}},
-        ["Refined Slingshot"] = {Beli = 30000,   Frags = 0,    Args = {"BuyItem", "Refined Slingshot"}},
-        ["Refined Flintlock"] = {Beli = 65000,   Frags = 0,    Args = {"BuyItem", "Refined Flintlock"}},
-        ["Cannon"]            = {Beli = 100000,  Frags = 0,    Args = {"BuyItem", "Cannon"}},
-        ["Kabucha"]           = {Beli = 0,       Frags = 1500, Args = {"BlackbeardReward", "Slingshot", "2"}},
+        ["Buso Haki"]         = {Beli = 25000,   Frags = 0,    Pos = Vector3.new(1352, 27, -1336),   Args = {"BuyHaki", "Buso"}},
+        ["Geppo"]             = {Beli = 10000,   Frags = 0,    Pos = Vector3.new(1352, 27, -1336),   Args = {"BuyHaki", "Geppo"}},
+        ["Soru"]              = {Beli = 100000,  Frags = 0,    Pos = Vector3.new(1352, 27, -1336),   Args = {"BuyHaki", "Soru"}},
+        ["Observation Haki"]  = {Beli = 750000,  Frags = 0,    Pos = Vector3.new(-7894, 5545, -380), Args = {"KenTalk", "Buy"}},
+        ["Slingshot"]         = {Beli = 5000,    Frags = 0,    Pos = Vector3.new(-1135, 14, 3832),   Args = {"BuyItem", "Slingshot"}},
+        ["Musket"]            = {Beli = 8000,    Frags = 0,    Pos = Vector3.new(-1135, 14, 3832),   Args = {"BuyItem", "Musket"}},
+        ["Flintlock"]         = {Beli = 10500,   Frags = 0,    Pos = Vector3.new(-4918, 42, 4340),   Args = {"BuyItem", "Flintlock"}},
+        ["Refined Slingshot"] = {Beli = 30000,   Frags = 0,    Pos = Vector3.new(-4918, 42, 4340),   Args = {"BuyItem", "Refined Slingshot"}},
+        ["Refined Flintlock"] = {Beli = 65000,   Frags = 0,    Pos = Vector3.new(-4918, 42, 4340),   Args = {"BuyItem", "Refined Flintlock"}},
+        ["Cannon"]            = {Beli = 100000,  Frags = 0,    Pos = Vector3.new(5255, 39, 4050),    Args = {"BuyItem", "Cannon"}},
+        ["Kabucha"]           = {Beli = 0,       Frags = 1500, Pos = Vector3.new(-16176, 12, 440),   Args = {"BlackbeardReward", "Slingshot", "2"}},
     },
 }
 
@@ -1091,8 +1091,23 @@ local function tryRemoteBuy(category, itemName)
         notify("Insufficient Funds", msg)
         return
     end
-    local ok, res = pcall(function() return CommF_:InvokeServer(unpack(entry.Args)) end)
-    notify("Remote Shop", ok and ("Purchased " .. itemName .. " (" .. tostring(res) .. ")") or ("Failed to buy " .. itemName))
+    task.spawn(function()
+        if entry.Pos then
+            statusText = "Moving to Seller: " .. itemName
+            local deadline = os.clock() + 30
+            while alive and os.clock() < deadline do
+                local _, hrp = getChar()
+                if not hrp then break end
+                if (hrp.Position - entry.Pos).Magnitude <= 14 then break end
+                tweenTo(CFrame.new(entry.Pos + Vector3.new(0, 4, 0)))
+                task.wait(0.15)
+            end
+            stopTween()
+        end
+        local ok, res = pcall(function() return CommF_:InvokeServer(unpack(entry.Args)) end)
+        statusText = "Idle"
+        notify("Shop", ok and ("Purchased " .. itemName .. " (" .. tostring(res) .. ")") or ("Failed to buy " .. itemName))
+    end)
 end
 
 addDropdown(tabStatsShop, "Melee Style", {"Dark Step", "Electric", "Water Kung Fu", "Dragon Breath", "Superhuman", "Death Step", "Sharkman Karate", "Electric Claw", "Dragon Talon", "Godhuman"}, "SelectedShopMelee")
