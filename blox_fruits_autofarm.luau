@@ -157,6 +157,8 @@ loadConfig()
 local detectedRegion = GameData.PlaceToRegion[game.PlaceId] or 1
 local alive = true
 local activeTween = nil
+local lastTweenPos = nil
+local acceptedQuestKey = nil
 local connections = {}
 local toggleRefreshers = {}
 local espHighlights = {}
@@ -192,18 +194,43 @@ local function stopTween()
         pcall(function() activeTween:Cancel() end)
         activeTween = nil
     end
+    lastTweenPos = nil
 end
 
 local function tweenTo(cf)
     local _, hrp = getChar()
     if not hrp then return false end
     local d = (hrp.Position - cf.Position).Magnitude
-    if d <= 6 then hrp.CFrame = cf; return true end
+    if d <= 12 then
+        stopTween()
+        hrp.CFrame = cf
+        return true
+    end
+    if activeTween and activeTween.PlaybackState == Enum.PlaybackState.Playing and lastTweenPos and (lastTweenPos - cf.Position).Magnitude < 16 then
+        return false
+    end
     local dur = math.max(0.05, d / Config.TweenSpeed)
     stopTween()
+    lastTweenPos = cf.Position
     activeTween = TweenService:Create(hrp, TweenInfo.new(dur, Enum.EasingStyle.Linear), {CFrame = cf})
     activeTween:Play()
     return false
+end
+
+local function isQuestWindowVisible()
+    local pg = LocalPlayer:FindFirstChild("PlayerGui")
+    if not pg then return false end
+    local hud = pg:FindFirstChild("HUDRoot")
+    local qw = hud and hud:FindFirstChild("Root")
+        and hud.Root:FindFirstChild("HUD")
+        and hud.Root.HUD:FindFirstChild("CoreSafeArea")
+        and hud.Root.HUD.CoreSafeArea:FindFirstChild("QuestWindow")
+    if qw and qw:IsA("GuiObject") then
+        return qw.Visible
+    end
+    local main = pg:FindFirstChild("Main")
+    local legacyQ = main and main:FindFirstChild("Quest")
+    return (legacyQ and legacyQ:IsA("GuiObject") and legacyQ.Visible) or false
 end
 
 local WEAPON_TIPS = {
@@ -279,7 +306,6 @@ local function attackTarget(mob)
                 RegisterAttack:FireServer(0)
                 RegisterHit:FireServer(hits[1][2], hits)
             end)
-            return
         end
     end
     if tool then pcall(function() tool:Activate() end) end
@@ -999,13 +1025,14 @@ task.spawn(function()
                 end
                 if bestQ then
                     if Config.AutoQuest then
-                        local pg = LocalPlayer:FindFirstChild("PlayerGui")
-                        local main = pg and pg:FindFirstChild("Main")
-                        local qf = main and main:FindFirstChild("Quest")
-                        local vis = qf and qf.Visible
-                        local title = vis and qf:FindFirstChild("Container") and qf.Container:FindFirstChild("QuestTitle") and qf.Container.QuestTitle:FindFirstChild("Title")
-                        if not vis or not title or not string.find(title.Text, bestQ.Mob, 1, true) then
-                            if vis then pcall(function() CommF_:InvokeServer("AbandonQuest") end); task.wait(0.2) end
+                        local qKey = bestQ.Quest .. "_" .. tostring(bestQ.Level)
+                        local vis = isQuestWindowVisible()
+                        if not vis or (acceptedQuestKey and acceptedQuestKey ~= qKey) then
+                            if vis and acceptedQuestKey and acceptedQuestKey ~= qKey then
+                                pcall(function() CommF_:InvokeServer("AbandonQuest") end)
+                                acceptedQuestKey = nil
+                                task.wait(0.2)
+                            end
                             local _, hrp = getChar()
                             if hrp and (hrp.Position - bestQ.NPC).Magnitude > 14 then
                                 statusText = "Quest NPC: " .. bestQ.Mob
@@ -1013,16 +1040,23 @@ task.spawn(function()
                                 return
                             end
                             stopTween()
-                            pcall(function() CommF_:InvokeServer("StartQuest", bestQ.Quest, bestQ.Level) end)
+                            local okQ, resQ = pcall(function() return CommF_:InvokeServer("StartQuest", bestQ.Quest, bestQ.Level) end)
+                            if okQ then acceptedQuestKey = qKey end
                             task.wait(0.25)
+                        elseif vis and not acceptedQuestKey then
+                            acceptedQuestKey = qKey
                         end
                     end
                     local e = findNearestEnemy(bestQ.Mob)
                     if e then
                         statusText = "Farming: " .. bestQ.Mob
-                        tweenTo(e.HumanoidRootPart.CFrame * CFrame.new(0, Config.FarmHeight, 0))
-                        bringMobs(bestQ.Mob, e.HumanoidRootPart.Position)
-                        attackTarget(e)
+                        local eHrp = e.HumanoidRootPart
+                        tweenTo(eHrp.CFrame * CFrame.new(0, Config.FarmHeight, 0))
+                        local _, hrp = getChar()
+                        if hrp and (hrp.Position - eHrp.Position).Magnitude <= 45 then
+                            bringMobs(bestQ.Mob, eHrp.Position)
+                            attackTarget(e)
+                        end
                     else
                         statusText = "Waiting: " .. bestQ.Mob
                         tweenTo(CFrame.new(bestQ.Spawn + Vector3.new(0, 20, 0)))
