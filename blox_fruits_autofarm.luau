@@ -80,6 +80,7 @@ local Config = {
     FarmHeight        = 15,
     FruitFinishHPPercent = 20,
     SkillReachAssist  = true,
+    AutoCamAim        = false,
     MaxLevel          = 2650,
 
     -- Sea Events / Raiding
@@ -353,7 +354,7 @@ end
 local lastFruitSkill = 0
 local function useFruitSkills(targetPos, fruitTool)
     local cam = workspace.CurrentCamera
-    if targetPos and cam then
+    if Config.AutoCamAim and targetPos and cam then
         local _, hrp = getChar()
         local camPos = hrp and (hrp.Position + Vector3.new(0, 4, 0)) or cam.CFrame.Position
         if (targetPos - camPos).Magnitude > 0.5 then
@@ -362,12 +363,9 @@ local function useFruitSkills(targetPos, fruitTool)
         local sp, onScreen = cam:WorldToViewportPoint(targetPos)
         if onScreen then
             pcall(function() VirtualInputManager:SendMouseMoveEvent(sp.X, sp.Y, game) end)
-        else
-            local vp = cam.ViewportSize
-            pcall(function() VirtualInputManager:SendMouseMoveEvent(vp.X / 2, vp.Y / 2, game) end)
         end
     end
-    if os.clock() - lastFruitSkill < 0.12 then return end
+    if os.clock() - lastFruitSkill < 1.25 then return end
     for _, key in ipairs(FRUIT_KEYS) do
         if isSkillUnlockedAndReady(fruitTool, key) then
             lastFruitSkill = os.clock()
@@ -951,6 +949,7 @@ end
 addSlider(tabMain, "Farm Height (Studs)", 5, 60, "FarmHeight")
 addSlider(tabMain, "Fruit Finish HP % (Non-Melee)", 5, 60, "FruitFinishHPPercent")
 addToggle(tabMain, "Skill Reach Assist (Lift Mobs + Aim)", "SkillReachAssist")
+addToggle(tabMain, "View Cam Lock While Farming", "AutoCamAim")
 addToggle(tabMain, "Auto Farm Level (Lv.1 -> Max)", "AutoFarmLevel")
 addToggle(tabMain, "Fast Attack (Client M1/Skill)", "FastAttack")
 addToggle(tabMain, "Auto Quest (Accept & Turn-in)", "AutoQuest")
