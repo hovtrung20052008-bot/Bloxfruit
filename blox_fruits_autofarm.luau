@@ -387,25 +387,37 @@ local function useFruitSkills(targetPos, fruitTool)
     end
 end
 
-local function shouldUseFruitFinish(mob)
-    if Config.FarmWeapon ~= "Devil Fruit" or not isNonMeleeFruit() then return false end
+local function getFruitPileState(mob)
+    if Config.FarmWeapon ~= "Devil Fruit" or not isNonMeleeFruit() then
+        return false, nil
+    end
     local enemies = workspace:FindFirstChild("Enemies")
-    if not mob or not mob.Parent then return false end
+    if not mob or not mob.Parent or not enemies then return false, nil end
     local mHrp = mob:FindFirstChild("HumanoidRootPart") or mob.PrimaryPart
-    local mHum = mob:FindFirstChildOfClass("Humanoid")
-    if not mHrp or not mHum or mHum.MaxHealth <= 0 then return false end
-    local lowestPct = (mHum.Health / mHum.MaxHealth) * 100
-    if enemies then
-        for _, e in ipairs(enemies:GetChildren()) do
-            local eHrp = e:FindFirstChild("HumanoidRootPart")
-            local eHum = e:FindFirstChildOfClass("Humanoid")
-            if eHrp and eHum and eHum.Health > 0 and eHum.MaxHealth > 0 and (eHrp.Position - mHrp.Position).Magnitude <= 50 then
-                local pct = (eHum.Health / eHum.MaxHealth) * 100
-                if pct < lowestPct then lowestPct = pct end
+    if not mHrp then return false, nil end
+
+    local needWeaken = {}
+    local totalLiving = 0
+    for _, e in ipairs(enemies:GetChildren()) do
+        local eHrp = e:FindFirstChild("HumanoidRootPart")
+        local eHum = e:FindFirstChildOfClass("Humanoid")
+        if eHrp and eHum and eHum.Health > 0 and eHum.MaxHealth > 0 and (eHrp.Position - mHrp.Position).Magnitude <= 55 then
+            totalLiving = totalLiving + 1
+            local pct = (eHum.Health / eHum.MaxHealth) * 100
+            if pct > Config.FruitFinishHPPercent then
+                table.insert(needWeaken, {e, eHrp})
             end
         end
     end
-    return lowestPct <= Config.FruitFinishHPPercent
+
+    if totalLiving == 0 then return false, nil end
+    -- Only trigger Fruit Finisher once ALL mobs in the pile are <= FruitFinishHPPercent
+    return (#needWeaken == 0), needWeaken
+end
+
+local function shouldUseFruitFinish(mob)
+    local allReady = getFruitPileState(mob)
+    return allReady
 end
 
 local lastHaki = 0
@@ -431,7 +443,7 @@ local function attackTarget(mob)
     local mHrp = mob:FindFirstChild("HumanoidRootPart") or mob.PrimaryPart
     if not mHrp then return end
 
-    local useFruitFinish = shouldUseFruitFinish(mob)
+    local useFruitFinish, needWeaken = getFruitPileState(mob)
     local activeWeapon = useFruitFinish and "Devil Fruit" or (Config.FarmWeapon == "Devil Fruit" and isNonMeleeFruit() and "Melee" or Config.FarmWeapon)
 
     local tool, justEquipped = equipWeapon(activeWeapon)
@@ -451,14 +463,17 @@ local function attackTarget(mob)
     end
 
     if Config.FastAttack and RegisterAttack and RegisterHit and activeWeapon ~= "Gun" then
-        local hits = {}
-        local enemies = workspace:FindFirstChild("Enemies")
-        if enemies then
-            for _, e in ipairs(enemies:GetChildren()) do
-                local eHrp = e:FindFirstChild("HumanoidRootPart")
-                local eHum = e:FindFirstChildOfClass("Humanoid")
-                if eHrp and eHum and eHum.Health > 0 and (eHrp.Position - mHrp.Position).Magnitude <= Config.KillAuraRange then
-                    table.insert(hits, {e, eHrp})
+        local hits = needWeaken
+        if not hits then
+            hits = {}
+            local enemies = workspace:FindFirstChild("Enemies")
+            if enemies then
+                for _, e in ipairs(enemies:GetChildren()) do
+                    local eHrp = e:FindFirstChild("HumanoidRootPart")
+                    local eHum = e:FindFirstChildOfClass("Humanoid")
+                    if eHrp and eHum and eHum.Health > 0 and (eHrp.Position - mHrp.Position).Magnitude <= Config.KillAuraRange then
+                        table.insert(hits, {e, eHrp})
+                    end
                 end
             end
         end
