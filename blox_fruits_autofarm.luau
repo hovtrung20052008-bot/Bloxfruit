@@ -331,9 +331,25 @@ local function isNonMeleeFruit()
     return true
 end
 
-local lastFruitSkill = 0
-local fruitSkillIdx = 1
 local FRUIT_KEYS = {"Z", "X", "C", "V"}
+local function isSkillUnlockedAndReady(fruitTool, key)
+    local pg = LocalPlayer:FindFirstChild("PlayerGui")
+    local main = pg and pg:FindFirstChild("Main")
+    local skills = main and main:FindFirstChild("Skills")
+    local container = skills and fruitTool and skills:FindFirstChild(fruitTool.Name)
+    if not container then return true end
+    local sf = container:FindFirstChild(key)
+    if not sf or not sf.Visible then return false end
+    local locked = sf:FindFirstChild("Locked")
+    if locked and locked:IsA("GuiObject") and locked.Visible then return false end
+    local title = sf:FindFirstChild("Title")
+    if title and title:IsA("TextLabel") and title.TextTransparency >= 0.45 then return false end
+    local cd = sf:FindFirstChild("Cooldown")
+    if cd and cd:IsA("GuiObject") and cd.Size.X.Scale > 0.01 then return false end
+    return true
+end
+
+local lastFruitSkill = 0
 local function useFruitSkills(targetPos, fruitTool)
     local cam = workspace.CurrentCamera
     if targetPos and cam then
@@ -341,22 +357,23 @@ local function useFruitSkills(targetPos, fruitTool)
         local vp = cam.ViewportSize
         pcall(function() VirtualInputManager:SendMouseMoveEvent(vp.X / 2, vp.Y / 2, game) end)
     end
-    if fruitTool then
-        local rem = fruitTool:FindFirstChild("RemoteEvent")
-        if rem then
-            pcall(function() rem:FireServer(targetPos) end)
+    if os.clock() - lastFruitSkill < 0.12 then return end
+    for _, key in ipairs(FRUIT_KEYS) do
+        if isSkillUnlockedAndReady(fruitTool, key) then
+            lastFruitSkill = os.clock()
+            if fruitTool then
+                local rem = fruitTool:FindFirstChild("RemoteEvent")
+                if rem then pcall(function() rem:FireServer(targetPos) end) end
+            end
+            pcall(function()
+                local kc = Enum.KeyCode[key]
+                VirtualInputManager:SendKeyEvent(true, kc, false, game)
+                task.wait(0.08)
+                VirtualInputManager:SendKeyEvent(false, kc, false, game)
+            end)
+            return
         end
     end
-    if os.clock() - lastFruitSkill < 0.16 then return end
-    lastFruitSkill = os.clock()
-    local key = FRUIT_KEYS[fruitSkillIdx]
-    fruitSkillIdx = (fruitSkillIdx % #FRUIT_KEYS) + 1
-    pcall(function()
-        local kc = Enum.KeyCode[key]
-        VirtualInputManager:SendKeyEvent(true, kc, false, game)
-        task.wait(0.08)
-        VirtualInputManager:SendKeyEvent(false, kc, false, game)
-    end)
 end
 
 local lastHaki = 0
@@ -1260,7 +1277,15 @@ task.spawn(function()
             if Config.AutoStats then
                 local pts = getDataVal("Points", 0)
                 if pts > 0 then
-                    for _, statName in ipairs({"Melee", "Defense", "Sword", "Gun", "Demon Fruit"}) do
+                    local order = {"Melee", "Defense", "Sword", "Gun", "Demon Fruit"}
+                    if Config.FarmWeapon == "Devil Fruit" then
+                        order = {"Demon Fruit", "Defense", "Melee", "Sword", "Gun"}
+                    elseif Config.FarmWeapon == "Sword" then
+                        order = {"Sword", "Defense", "Melee", "Gun", "Demon Fruit"}
+                    elseif Config.FarmWeapon == "Gun" then
+                        order = {"Gun", "Defense", "Melee", "Sword", "Demon Fruit"}
+                    end
+                    for _, statName in ipairs(order) do
                         local cur = getStatLevel(statName)
                         local tgt = Config.StatTargets[statName] or 1
                         if cur < tgt then
@@ -1431,7 +1456,7 @@ task.spawn(function()
                 end
             end
         end)
-        task.wait(worked and (Config.FastAttack and 0.035 or 0.14) or 0.25)
+        task.wait(worked and (Config.FastAttack and 0.02 or 0.12) or 0.25)
     end
 end)
 
