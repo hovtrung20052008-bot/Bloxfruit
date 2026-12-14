@@ -79,6 +79,7 @@ local Config = {
     TweenSpeed        = 300,
     FarmHeight        = 15,
     FruitFinishHPPercent = 20,
+    SkillReachAssist  = true,
     MaxLevel          = 2650,
 
     -- Sea Events / Raiding
@@ -353,9 +354,19 @@ local lastFruitSkill = 0
 local function useFruitSkills(targetPos, fruitTool)
     local cam = workspace.CurrentCamera
     if targetPos and cam then
-        cam.CFrame = CFrame.new(cam.CFrame.Position, targetPos)
-        local vp = cam.ViewportSize
-        pcall(function() VirtualInputManager:SendMouseMoveEvent(vp.X / 2, vp.Y / 2, game) end)
+        local _, hrp = getChar()
+        if hrp then
+            cam.CFrame = CFrame.new(hrp.Position + Vector3.new(0, 4, 0), targetPos)
+        else
+            cam.CFrame = CFrame.new(cam.CFrame.Position, targetPos)
+        end
+        local sp, onScreen = cam:WorldToViewportPoint(targetPos)
+        if onScreen then
+            pcall(function() VirtualInputManager:SendMouseMoveEvent(sp.X, sp.Y, game) end)
+        else
+            local vp = cam.ViewportSize
+            pcall(function() VirtualInputManager:SendMouseMoveEvent(vp.X / 2, vp.Y / 2, game) end)
+        end
     end
     if os.clock() - lastFruitSkill < 0.12 then return end
     for _, key in ipairs(FRUIT_KEYS) do
@@ -925,6 +936,7 @@ do
 end
 addSlider(tabMain, "Farm Height (Studs)", 5, 60, "FarmHeight")
 addSlider(tabMain, "Fruit Finish HP % (Non-Melee)", 5, 60, "FruitFinishHPPercent")
+addToggle(tabMain, "Skill Reach Assist (Lift Mobs + Aim)", "SkillReachAssist")
 addToggle(tabMain, "Auto Farm Level (Lv.1 -> Max)", "AutoFarmLevel")
 addToggle(tabMain, "Fast Attack (Client M1/Skill)", "FastAttack")
 addToggle(tabMain, "Auto Quest (Accept & Turn-in)", "AutoQuest")
@@ -1445,12 +1457,16 @@ task.spawn(function()
                     end
                     local e = findNearestEnemy(bestQ.Mob)
                     local surfaceFinish = e and shouldUseFruitFinish(e)
-                    local hoverPos = surfaceFinish and (bestQ.Spawn + Vector3.new(0, 4, 6)) or (bestQ.Spawn + Vector3.new(0, Config.FarmHeight, 0))
+                    local hoverPos = bestQ.Spawn + Vector3.new(0, Config.FarmHeight, 0)
+                    if surfaceFinish and not Config.SkillReachAssist then
+                        hoverPos = bestQ.Spawn + Vector3.new(0, 4, 6)
+                    end
                     local atSpot = tweenTo(CFrame.new(hoverPos))
                     if atSpot then
-                        bringMobs(bestQ.Mob, bestQ.Spawn)
+                        local pullPos = (surfaceFinish and Config.SkillReachAssist) and (hoverPos - Vector3.new(0, 5, 0)) or bestQ.Spawn
+                        bringMobs(bestQ.Mob, pullPos)
                         if e then
-                            statusText = surfaceFinish and ("Fruit Finisher (Surface): " .. bestQ.Mob) or ("Farming: " .. bestQ.Mob)
+                            statusText = surfaceFinish and ("Fruit Finisher: " .. bestQ.Mob) or ("Farming: " .. bestQ.Mob)
                             attackTarget(e)
                         else
                             statusText = "Waiting: " .. bestQ.Mob
