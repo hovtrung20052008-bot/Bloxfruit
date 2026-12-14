@@ -376,6 +376,27 @@ local function useFruitSkills(targetPos, fruitTool)
     end
 end
 
+local function shouldUseFruitFinish(mob)
+    if Config.FarmWeapon ~= "Devil Fruit" or not isNonMeleeFruit() then return false end
+    local enemies = workspace:FindFirstChild("Enemies")
+    if not mob or not mob.Parent then return false end
+    local mHrp = mob:FindFirstChild("HumanoidRootPart") or mob.PrimaryPart
+    local mHum = mob:FindFirstChildOfClass("Humanoid")
+    if not mHrp or not mHum or mHum.MaxHealth <= 0 then return false end
+    local lowestPct = (mHum.Health / mHum.MaxHealth) * 100
+    if enemies then
+        for _, e in ipairs(enemies:GetChildren()) do
+            local eHrp = e:FindFirstChild("HumanoidRootPart")
+            local eHum = e:FindFirstChildOfClass("Humanoid")
+            if eHrp and eHum and eHum.Health > 0 and eHum.MaxHealth > 0 and (eHrp.Position - mHrp.Position).Magnitude <= 50 then
+                local pct = (eHum.Health / eHum.MaxHealth) * 100
+                if pct < lowestPct then lowestPct = pct end
+            end
+        end
+    end
+    return lowestPct <= Config.FruitFinishHPPercent
+end
+
 local lastHaki = 0
 local function ensureHaki()
     if not Config.AutoHaki or os.clock() - lastHaki < 5 then return end
@@ -393,38 +414,17 @@ local function ensureHaki()
     end
 end
 
+local lastToolActivate = 0
 local function attackTarget(mob)
     if not mob or not mob.Parent then return end
     local mHrp = mob:FindFirstChild("HumanoidRootPart") or mob.PrimaryPart
-    local mHum = mob:FindFirstChildOfClass("Humanoid")
     if not mHrp then return end
 
-    local activeWeapon = Config.FarmWeapon
-    local useFruitFinish = false
-    local enemies = workspace:FindFirstChild("Enemies")
-
-    if Config.FarmWeapon == "Devil Fruit" and isNonMeleeFruit() and mHum and mHum.MaxHealth > 0 then
-        local lowestPct = (mHum.Health / mHum.MaxHealth) * 100
-        if enemies then
-            for _, e in ipairs(enemies:GetChildren()) do
-                local eHrp = e:FindFirstChild("HumanoidRootPart")
-                local eHum = e:FindFirstChildOfClass("Humanoid")
-                if eHrp and eHum and eHum.Health > 0 and eHum.MaxHealth > 0 and (eHrp.Position - mHrp.Position).Magnitude <= 45 then
-                    local pct = (eHum.Health / eHum.MaxHealth) * 100
-                    if pct < lowestPct then lowestPct = pct end
-                end
-            end
-        end
-        if lowestPct > Config.FruitFinishHPPercent then
-            activeWeapon = "Melee"
-        else
-            activeWeapon = "Devil Fruit"
-            useFruitFinish = true
-        end
-    end
+    local useFruitFinish = shouldUseFruitFinish(mob)
+    local activeWeapon = useFruitFinish and "Devil Fruit" or (Config.FarmWeapon == "Devil Fruit" and isNonMeleeFruit() and "Melee" or Config.FarmWeapon)
 
     local tool, justEquipped = equipWeapon(activeWeapon)
-    if justEquipped then task.wait(0.06) end
+    if justEquipped then task.wait(0.05) end
     ensureHaki()
 
     if Config.AttackThroughWalls then
@@ -441,6 +441,7 @@ local function attackTarget(mob)
 
     if Config.FastAttack and RegisterAttack and RegisterHit and activeWeapon ~= "Gun" then
         local hits = {}
+        local enemies = workspace:FindFirstChild("Enemies")
         if enemies then
             for _, e in ipairs(enemies:GetChildren()) do
                 local eHrp = e:FindFirstChild("HumanoidRootPart")
@@ -457,7 +458,10 @@ local function attackTarget(mob)
             end)
         end
     end
-    if tool then pcall(function() tool:Activate() end) end
+    if tool and os.clock() - lastToolActivate >= 0.15 then
+        lastToolActivate = os.clock()
+        pcall(function() tool:Activate() end)
+    end
 end
 
 local function bringMobs(mobName, anchorPos)
@@ -1439,13 +1443,14 @@ task.spawn(function()
                             acceptedQuestKey = qKey
                         end
                     end
-                    local hoverPos = bestQ.Spawn + Vector3.new(0, Config.FarmHeight, 0)
-                    local atSpot = tweenTo(CFrame.new(hoverPos))
                     local e = findNearestEnemy(bestQ.Mob)
+                    local surfaceFinish = e and shouldUseFruitFinish(e)
+                    local hoverPos = surfaceFinish and (bestQ.Spawn + Vector3.new(0, 4, 6)) or (bestQ.Spawn + Vector3.new(0, Config.FarmHeight, 0))
+                    local atSpot = tweenTo(CFrame.new(hoverPos))
                     if atSpot then
                         bringMobs(bestQ.Mob, bestQ.Spawn)
                         if e then
-                            statusText = "Farming: " .. bestQ.Mob
+                            statusText = surfaceFinish and ("Fruit Finisher (Surface): " .. bestQ.Mob) or ("Farming: " .. bestQ.Mob)
                             attackTarget(e)
                         else
                             statusText = "Waiting: " .. bestQ.Mob
