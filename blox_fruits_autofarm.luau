@@ -165,6 +165,7 @@ local alive = true
 local activeTween = nil
 local lastTweenPos = nil
 local steadyHoverPos = nil
+local steadyHoverCF = nil
 local acceptedQuestKey = nil
 local connections = {}
 local toggleRefreshers = {}
@@ -234,6 +235,7 @@ local function stopTween()
     end
     lastTweenPos = nil
     steadyHoverPos = nil
+    steadyHoverCF = nil
     setAntiGravity(false)
 end
 
@@ -242,7 +244,7 @@ local function tweenTo(cf)
     if not hrp then return false end
     setAntiGravity(true)
     local targetPos = cf.Position
-    local uprightCF = CFrame.new(targetPos)
+    local uprightCF = cf
     local d = (hrp.Position - targetPos).Magnitude
     if d <= 20 then
         if activeTween then
@@ -251,6 +253,7 @@ local function tweenTo(cf)
         end
         lastTweenPos = nil
         steadyHoverPos = targetPos
+        steadyHoverCF = uprightCF
         hrp.CFrame = uprightCF
         hrp.Anchored = true
         hrp.AssemblyLinearVelocity = Vector3.zero
@@ -259,6 +262,7 @@ local function tweenTo(cf)
     end
     hrp.Anchored = false
     steadyHoverPos = nil
+    steadyHoverCF = nil
     if activeTween and activeTween.PlaybackState == Enum.PlaybackState.Playing and lastTweenPos and (lastTweenPos - targetPos).Magnitude < 16 then
         return false
     end
@@ -1282,7 +1286,7 @@ table.insert(connections, RunService.Heartbeat:Connect(function()
     local _, hrp = getChar()
     if hrp then
         if (hrp.Position - steadyHoverPos).Magnitude > 0.35 then
-            hrp.CFrame = CFrame.new(steadyHoverPos)
+            hrp.CFrame = steadyHoverCF or CFrame.new(steadyHoverPos)
         end
         hrp.AssemblyLinearVelocity = Vector3.zero
         hrp.AssemblyAngularVelocity = Vector3.zero
@@ -1472,16 +1476,13 @@ task.spawn(function()
                     end
                     local e = findNearestEnemy(bestQ.Mob)
                     local surfaceFinish = e and shouldUseFruitFinish(e)
-                    local hoverPos = bestQ.Spawn + Vector3.new(0, Config.FarmHeight, 0)
-                    if surfaceFinish and not Config.SkillReachAssist then
-                        hoverPos = bestQ.Spawn + Vector3.new(0, 4, 6)
-                    end
-                    local atSpot = tweenTo(CFrame.new(hoverPos))
+                    local hoverPos = surfaceFinish and (bestQ.Spawn + Vector3.new(0, 3, 5)) or (bestQ.Spawn + Vector3.new(0, Config.FarmHeight, 0))
+                    local hoverCF = CFrame.new(hoverPos, Vector3.new(bestQ.Spawn.X, hoverPos.Y, bestQ.Spawn.Z))
+                    local atSpot = tweenTo(hoverCF)
                     if atSpot then
-                        local pullPos = (surfaceFinish and Config.SkillReachAssist) and (hoverPos - Vector3.new(0, 5, 0)) or bestQ.Spawn
-                        bringMobs(bestQ.Mob, pullPos)
+                        bringMobs(bestQ.Mob, bestQ.Spawn)
                         if e then
-                            statusText = surfaceFinish and ("Fruit Finisher: " .. bestQ.Mob) or ("Farming: " .. bestQ.Mob)
+                            statusText = surfaceFinish and ("Fruit Finisher (Surface): " .. bestQ.Mob) or ("Farming: " .. bestQ.Mob)
                             attackTarget(e)
                         else
                             statusText = "Waiting: " .. bestQ.Mob
