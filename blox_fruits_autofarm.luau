@@ -78,7 +78,7 @@ local Config = {
     RunLegacyRoutine  = false,
     TweenSpeed        = 300,
     FarmHeight        = 15,
-    FruitFinishHPPercent = 35,
+    FruitFinishHPPercent = 20,
     MaxLevel          = 2650,
 
     -- Sea Events / Raiding
