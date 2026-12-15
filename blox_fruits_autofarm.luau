@@ -76,7 +76,7 @@ local Config = {
     AutoThirdSea      = false,
     LegacyRoutine     = "Bartilo", -- "Bartilo" | "Rip Indra" | "Factory" | "Shanks" | "Cake Prince" | "Auto Law" | "Phoenix"
     RunLegacyRoutine  = false,
-    TweenSpeed        = 300,
+    TweenSpeed        = 220,
     FarmHeight        = 15,
     FruitFinishHPPercent = 20,
     SkillReachAssist  = true,
@@ -255,7 +255,6 @@ local function tweenTo(cf)
     local _, hrp = getChar()
     if not hrp then return false end
     local targetPos = cf.Position
-    local uprightCF = CFrame.new(targetPos)
     local d = (hrp.Position - targetPos).Magnitude
 
     if os.clock() - lastStreamReq >= 2.0 then
@@ -273,22 +272,32 @@ local function tweenTo(cf)
         lastTweenPos = nil
         steadyHoverPos = targetPos
         setFlightState(false)
-        hrp.CFrame = uprightCF
+        hrp.CFrame = CFrame.new(targetPos)
         hrp.Anchored = true
         hrp.AssemblyLinearVelocity = Vector3.zero
         hrp.AssemblyAngularVelocity = Vector3.zero
         return true
     end
+
+    -- For long flights (> 250 studs), climb to safe sky altitude first so terrain/islands don't cause rubberbanding
+    local flightPos = targetPos
+    if d > 250 and hrp.Position.Y < 160 then
+        flightPos = Vector3.new(hrp.Position.X, 180, hrp.Position.Z)
+    elseif d > 250 then
+        flightPos = Vector3.new(targetPos.X, math.max(targetPos.Y, 180), targetPos.Z)
+    end
+
     hrp.Anchored = false
     steadyHoverPos = nil
     setFlightState(true)
-    if activeTween and activeTween.PlaybackState == Enum.PlaybackState.Playing and lastTweenPos and (lastTweenPos - targetPos).Magnitude < 16 then
+    if activeTween and activeTween.PlaybackState == Enum.PlaybackState.Playing and lastTweenPos and (lastTweenPos - flightPos).Magnitude < 16 then
         return false
     end
-    local dur = math.max(0.05, d / Config.TweenSpeed)
+    local flightDist = (hrp.Position - flightPos).Magnitude
+    local dur = math.max(0.05, flightDist / Config.TweenSpeed)
     if activeTween then pcall(function() activeTween:Cancel() end) end
-    lastTweenPos = targetPos
-    activeTween = TweenService:Create(hrp, TweenInfo.new(dur, Enum.EasingStyle.Linear), {CFrame = uprightCF})
+    lastTweenPos = flightPos
+    activeTween = TweenService:Create(hrp, TweenInfo.new(dur, Enum.EasingStyle.Linear), {CFrame = CFrame.new(flightPos)})
     activeTween:Play()
     return false
 end
@@ -969,6 +978,7 @@ do
     table.insert(toggleRefreshers, refreshWeaponBtns)
 end
 addSlider(tabMain, "Farm Height (Studs)", 5, 60, "FarmHeight")
+addSlider(tabMain, "Flight Speed (Anti-Rubberband)", 100, 350, "TweenSpeed")
 addSlider(tabMain, "Fruit Finish HP % (Non-Melee)", 5, 60, "FruitFinishHPPercent")
 addToggle(tabMain, "Skill Reach Assist (Lift Mobs + Aim)", "SkillReachAssist")
 addToggle(tabMain, "View Cam Lock While Farming", "AutoCamAim")
@@ -1561,9 +1571,13 @@ task.spawn(function()
                 local m = findNearestEnemy(nil)
                 if m then
                     statusText = "Raid: " .. m.Name
-                    tweenTo(m.HumanoidRootPart.CFrame * CFrame.new(0, 15, 0))
+                    tweenTo(m.HumanoidRootPart.CFrame * CFrame.new(0, Config.FarmHeight, 0))
                     bringMobs(nil, m.HumanoidRootPart.Position)
                     attackTarget(m)
+                else
+                    local btnPos = (detectedRegion == 3) and Vector3.new(-5017, 314, -2823) or Vector3.new(-6438, 250, -4501)
+                    statusText = "Moving to Raid Room"
+                    tweenTo(CFrame.new(btnPos))
                 end
                 pcall(function() CommF_:InvokeServer("Awakener", "Awaken") end)
             end
@@ -1574,6 +1588,9 @@ task.spawn(function()
                     statusText = "Sea Beast: " .. sb.Name
                     tweenTo(sb.PrimaryPart.CFrame * CFrame.new(0, 35, 0))
                     attackTarget(sb)
+                else
+                    statusText = "Heading to Sea Zone"
+                    tweenTo(CFrame.new(GameData.SeaEventsData.SeaZonePos or Vector3.new(-18000, 15, 2000)))
                 end
             end
 
@@ -1583,6 +1600,9 @@ task.spawn(function()
                     statusText = "Factory Core"
                     tweenTo(core.HumanoidRootPart.CFrame * CFrame.new(0, 12, 0))
                     attackTarget(core)
+                elseif detectedRegion == 2 then
+                    statusText = "Moving to Factory"
+                    tweenTo(CFrame.new(448, 199, -441))
                 end
             end
 
@@ -1717,6 +1737,13 @@ task.spawn(function()
                 end
             end
 
+            if Config.InfiniteAbility and LocalPlayer.Character then
+                local energy = LocalPlayer.Character:FindFirstChild("Energy")
+                if energy and energy:IsA("NumberValue") then
+                    energy.Value = energy.MaxValue or 10000
+                end
+            end
+
             if Config.ESPPlayers then
                 for _, p in ipairs(Players:GetPlayers()) do
                     if p ~= LocalPlayer and p.Character then ensureHL(p.Character, "HL_Player", Color3.fromRGB(80, 180, 255)) end
@@ -1727,7 +1754,9 @@ task.spawn(function()
             end
             if Config.ESPFruits then
                 for _, o in ipairs(workspace:GetChildren()) do
-                    if string.find(o.Name, "Fruit", 1, true) then ensureHL(o, "HL_Fruit", Color3.fromRGB(255, 210, 60)) end
+                    if (o:IsA("Tool") or (o:IsA("Model") and string.match(o.Name, "Fruit$"))) and string.find(o.Name, "Fruit", 1, true) then
+                        ensureHL(o, "HL_Fruit", Color3.fromRGB(255, 210, 60))
+                    end
                 end
             end
             if Config.ESPChests and workspace:FindFirstChild("ChestModels") then
@@ -1737,6 +1766,24 @@ task.spawn(function()
         task.wait(0.8)
     end
 end)
+
+-- Remote Spy Hook (only logs when Config.RemoteSpy == true)
+if type(hookmetamethod) == "function" and type(getnamecallmethod) == "function" and not getgenv()._BloxRemoteSpyHooked then
+    getgenv()._BloxRemoteSpyHooked = true
+    local oldNamecall
+    oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
+        local method = getnamecallmethod()
+        if Config.RemoteSpy and (method == "FireServer" or method == "InvokeServer") and typeof(self) == "Instance" then
+            local args = {...}
+            pcall(function()
+                local argStr = {}
+                for i = 1, math.min(#args, 4) do table.insert(argStr, tostring(args[i])) end
+                print(string.format("[RemoteSpy] %s:%s(%s)", self.Name, method, table.concat(argStr, ", ")))
+            end)
+        end
+        return oldNamecall(self, ...)
+    end)
+end
 
 getgenv()._BloxHubCleanup = function()
     alive = false
