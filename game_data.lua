@@ -194,4 +194,24 @@ GameData.SeaEventsData = {
     RarePieceNames   = {"BlueGear", "Gear", "MirageChest", "MysticPart"},
 }
 
+GameData.SecretQuests = {
+    {Name = "Saber Expert (Prize: Saber Sword)",         Region = 1, MinLv = 200,  Prize = "Saber",              NPC = Vector3.new(-1402, 29, 8),     Mob = "Saber Expert",         Spawn = Vector3.new(-1402, 29, 8),     Remotes = {{"ProQuestProgress", "GetPlate"}}},
+    {Name = "Pole 1st Form (Prize: Pole)",             Region = 1, MinLv = 500,  Prize = "Pole (1st Form)",    NPC = Vector3.new(-7125, 5596, 111), Mob = "Thunder God",          Spawn = Vector3.new(-7125, 5596, 111)},
+    {Name = "Saw / Shark Saw (Prize: Shark Saw)",      Region = 1, MinLv = 100,  Prize = "Shark Saw",          NPC = Vector3.new(-690, 15, 1580),   Mob = "The Saw",              Spawn = Vector3.new(-690, 15, 1580)},
+    {Name = "Greybeard (Prize: Bisento v2)",           Region = 1, MinLv = 750,  Prize = "Bisento v2",         NPC = Vector3.new(-5006, 29, 4324),  Mob = "Greybeard",            Spawn = Vector3.new(-5006, 29, 4324)},
+    {Name = "Bartilo Quest (Prize: Warrior Helmet)",   Region = 2, MinLv = 850,  Prize = "Warrior Helmet",     NPC = Vector3.new(-456, 73, 299),    Mob = "Jeremy",               Spawn = Vector3.new(2316, 449, 787),   Remotes = {{"BartiloQuestProgress", "Bartilo"}}},
+    {Name = "Don Swan / Glasses (Prize: Swan Glasses)",Region = 2, MinLv = 1000, Prize = "Swan Glasses",       NPC = Vector3.new(2288, 15, 863),    Mob = "Don Swan",             Spawn = Vector3.new(2288, 15, 863)},
+    {Name = "Darkbeard (Prize: Dark Coat)",            Region = 2, MinLv = 1000, Prize = "Dark Coat",          NPC = Vector3.new(3780, 22, -3498),  Mob = "Darkbeard",            Spawn = Vector3.new(3780, 22, -3498)},
+    {Name = "Cursed Captain (Prize: Hellfire Torch)",  Region = 2, MinLv = 1000, Prize = "Ghoul Race / Torch", NPC = Vector3.new(923, 125, 32852),  Mob = "Cursed Captain",       Spawn = Vector3.new(923, 125, 32852)},
+    {Name = "Citizen Quest (Prize: Musketeer Hat)",    Region = 3, MinLv = 1800, Prize = "Musketeer Hat",      NPC = Vector3.new(-12443, 332, -7673),Mob = "Forest Pirate",       Spawn = Vector3.new(-13486, 400, -7770),Remotes = {{"CitizenQuestProgress", "Citizen"}}},
+    {Name = "Rainbow Haki (Prize: Rainbow Saviour)",   Region = 3, MinLv = 1950, Prize = "Rainbow Haki",       NPC = Vector3.new(-11892, 930, -8760),Mob = "Stone",               Spawn = Vector3.new(-1049, 40, 6791),  Remotes = {{"HornedMan", "Bet"}}},
+    {Name = "Instinct v2 (Prize: Observation v2)",     Region = 3, MinLv = 1800, Prize = "Instinct v2",        NPC = Vector3.new(-13274, 532, -7579),Mob = nil,                   Spawn = Vector3.new(-13274, 532, -7579),Remotes = {{"KenTalk", "Buy"}}},
+    {Name = "Yama (30 Elite Hunters)",                 Region = 3, MinLv = 2000, Prize = "Yama Sword",         NPC = Vector3.new(-5418, 314, -2823),Mob = "Diablo",               Spawn = Vector3.new(-5418, 314, -2823),Remotes = {{"EliteHunter"}}},
+    {Name = "Tushita (Prize: Tushita Sword)",          Region = 3, MinLv = 2000, Prize = "Tushita Sword",      NPC = Vector3.new(5713, 601, 202),   Mob = "Longma",               Spawn = Vector3.new(-10218, 332, -9444),Remotes = {{"TushitaQuest", "Check"}}},
+    {Name = "Cursed Dual Katana (Prize: CDK)",         Region = 3, MinLv = 2200, Prize = "Cursed Dual Katana", NPC = Vector3.new(-12370, 603, -6542),Mob = "Cursed Skeleton Boss",Spawn = Vector3.new(-12370, 603, -6542),Remotes = {{"CDKQuest", "Progress", "Good"}}},
+    {Name = "Soul Guitar Puzzle (Prize: Soul Guitar)", Region = 3, MinLv = 2300, Prize = "Soul Guitar",        NPC = Vector3.new(-9680, 7, 6340),     Mob = "Living Zombie",        Spawn = Vector3.new(-10144, 138, 5855),Remotes = {{"soulGuitarPuzzle", "Check"}}},
+    {Name = "Hallow Reaper (Prize: Hallow Scythe)",    Region = 3, MinLv = 2000, Prize = "Hallow Scythe",      NPC = Vector3.new(-9515, 164, 5786), Mob = "Soul Reaper",          Spawn = Vector3.new(-8932, 142, 6062)},
+    {Name = "Dojo / Draco Belt (Prize: Dojo Belts)",   Region = 3, MinLv = 2400, Prize = "Dojo Belts",         NPC = Vector3.new(5860, 1208, 860),  Mob = nil,                    Spawn = Vector3.new(5860, 1208, 860),  Remotes = {{"DojoTrainer", "Claim"}}},
+}
+
 return GameData

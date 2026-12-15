@@ -73,6 +73,9 @@ local Config = {
     SelectedShopMelee = "Dark Step",
     SelectedShopSword = "Triple Katana",
     SelectedShopItem  = "Buso Haki",
+    SelectedSecretQuest = "Saber Expert (Prize: Saber Sword)",
+    RunSecretQuest    = false,
+    AutoAllSecretQuests = false,
     AutoSecondSea     = false,
     AutoThirdSea      = false,
     LegacyRoutine     = "Bartilo", -- "Bartilo" | "Rip Indra" | "Factory" | "Shanks" | "Cake Prince" | "Auto Law" | "Phoenix"
@@ -1055,6 +1058,7 @@ end
 -- CREATE TABS (5 CATEGORIES + CONFIG)
 --==============================================================================
 local tabMain      = createTab("Main / Farming")
+local tabEventMain = createTab("Event Main")
 local tabStatsShop = createTab("Stats & Shop")
 local tabSeaRaid   = createTab("Sea Events / Raids")
 local tabPvP       = createTab("PvP / Killing")
@@ -1141,6 +1145,54 @@ addToggle(tabMain, "Auto Second Sea (Lv.700 Chain)", "AutoSecondSea")
 addToggle(tabMain, "Auto Third Sea (Lv.1500 Chain)", "AutoThirdSea")
 addDropdown(tabMain, "Legacy / Boss Routine", {"Bartilo", "Rip Indra", "Factory", "Shanks", "Cake Prince", "Auto Law", "Phoenix"}, "LegacyRoutine")
 addToggle(tabMain, "Run Legacy / Boss Routine", "RunLegacyRoutine")
+
+-- 1A. EVENT MAIN (SECRET QUESTS & PRIZE UNLOCKS)
+addSection(tabEventMain, "Secret Quests & Weapon/Level Prizes")
+local secretQuestNames = {}
+for _, sq in ipairs(GameData.SecretQuests or {}) do
+    table.insert(secretQuestNames, sq.Name)
+end
+if #secretQuestNames == 0 then
+    secretQuestNames = {"Saber Expert (Prize: Saber Sword)"}
+end
+local secretInfoLbl = Instance.new("TextLabel")
+secretInfoLbl.Size = UDim2.new(1, 0, 0, 38)
+secretInfoLbl.BackgroundColor3 = Color3.fromRGB(26, 29, 37)
+secretInfoLbl.Font = Enum.Font.Code
+secretInfoLbl.TextSize = 11
+secretInfoLbl.TextColor3 = Color3.fromRGB(255, 225, 165)
+secretInfoLbl.TextXAlignment = Enum.TextXAlignment.Left
+secretInfoLbl.TextWrapped = true
+secretInfoLbl.Parent = tabEventMain
+Instance.new("UICorner", secretInfoLbl).CornerRadius = UDim.new(0, 6)
+
+local function updateSecretInfo()
+    for _, sq in ipairs(GameData.SecretQuests or {}) do
+        if sq.Name == Config.SelectedSecretQuest then
+            secretInfoLbl.Text = string.format("  Sea %d | Min Lv.%d | Prize: %s", sq.Region, sq.MinLv, sq.Prize)
+            return
+        end
+    end
+    secretInfoLbl.Text = "  Select a secret quest below."
+end
+updateSecretInfo()
+
+addDropdown(tabEventMain, "Secret Quest", secretQuestNames, "SelectedSecretQuest", function()
+    updateSecretInfo()
+end)
+addToggle(tabEventMain, "Run Selected Secret Quest", "RunSecretQuest")
+addToggle(tabEventMain, "Auto Run All Secret Quests (Current Sea)", "AutoAllSecretQuests")
+
+addSection(tabEventMain, "All Secret Quests List (Click to Select & Run)")
+for _, sq in ipairs(GameData.SecretQuests or {}) do
+    addButton(tabEventMain, string.format("[Sea %d | Lv.%d+] %s", sq.Region, sq.MinLv, sq.Name), function()
+        Config.SelectedSecretQuest = sq.Name
+        Config.RunSecretQuest = true
+        updateSecretInfo()
+        for _, r in ipairs(toggleRefreshers) do pcall(r) end
+        notify("Event Main", "Started: " .. sq.Name)
+    end)
+end
 
 -- 1B. STATS & REMOTE SHOP
 addSection(tabStatsShop, "Character Status (Live)")
@@ -1527,6 +1579,53 @@ task.spawn(function()
             if Config.AutoSuperhuman and GameData.StyleUnlocks.Superhuman then
                 worked = true
                 for _, args in ipairs(GameData.StyleUnlocks.Superhuman.BuyArgs or {}) do pcall(function() CommF_:InvokeServer(unpack(args)) end) end
+            end
+
+            if Config.RunSecretQuest or Config.AutoAllSecretQuests then
+                worked = true
+                local targetSQ = nil
+                for _, sq in ipairs(GameData.SecretQuests or {}) do
+                    if Config.AutoAllSecretQuests then
+                        if sq.Region == detectedRegion and lvl >= sq.MinLv then
+                            if not sq.Mob or findNearestEnemy(sq.Mob) then
+                                targetSQ = sq
+                                break
+                            end
+                        end
+                    elseif sq.Name == Config.SelectedSecretQuest then
+                        targetSQ = sq
+                        break
+                    end
+                end
+                if targetSQ then
+                    if targetSQ.Region ~= detectedRegion then
+                        statusText = string.format("Secret Quest is in Sea %d!", targetSQ.Region)
+                        return
+                    end
+                    statusText = "Event Main: " .. targetSQ.Prize
+                    for _, rArgs in ipairs(targetSQ.Remotes or {}) do
+                        pcall(function() CommF_:InvokeServer(unpack(rArgs)) end)
+                    end
+                    if targetSQ.Mob then
+                        local mob = findNearestEnemy(targetSQ.Mob)
+                        if mob then
+                            local hoverPos = mob.HumanoidRootPart.Position + Vector3.new(0, Config.FarmHeight, 0)
+                            if tweenTo(CFrame.new(hoverPos)) then
+                                attackTarget(mob)
+                            end
+                        else
+                            local spPos = getLiveSpawnPos(targetSQ.Mob, targetSQ.Spawn)
+                            if not enterPortalIfNeeded(spPos) then
+                                tweenTo(CFrame.new(spPos + Vector3.new(0, Config.FarmHeight, 0)))
+                            end
+                        end
+                    elseif targetSQ.NPC then
+                        tweenTo(CFrame.new(targetSQ.NPC + Vector3.new(0, 4, 0)))
+                    end
+                else
+                    statusText = "Event Main: Waiting for spawn..."
+                end
+                return
             end
 
             if Config.RunLegacyRoutine then
