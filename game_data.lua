@@ -218,8 +218,9 @@ GameData.Puzzles = {
     {
         Name = "Jungle 5-Button & Saber Puzzle", Region = 1, Reward = "Saber Sword", LinkedSecret = "Saber Expert (Prize: Saber Sword)",
         Steps = {
-            {Type = "TouchAll",      Path = {"Map", "Jungle", "QuestPlates"}, Filter = "Plate"},
-            {Type = "MoveAndTouch",  Pos = Vector3.new(-1609, 12, 163), ToolHint = "Torch"}, -- Underground Torch
+            {Type = "MoveAndTouch",  Pos = Vector3.new(-1601, 37, 153)},                     -- Stream Jungle
+            {Type = "TouchAll",      Path = {"Map", "Jungle", "QuestPlates"}, Filter = "Button"},
+            {Type = "MoveAndTouch",  Pos = Vector3.new(-1679, 20, 171), ToolHint = "Torch"}, -- Underground Torch
             {Type = "EquipAndMove",  Tool = "Torch", Pos = Vector3.new(1113, 5, 4365)},       -- Burn Desert House door
             {Type = "MoveAndTouch",  Pos = Vector3.new(1113, 5, 4365), ToolHint = "Cup"},    -- Grab Cup
             {Type = "EquipAndMove",  Tool = "Cup",   Pos = Vector3.new(1395, 37, -1324)},     -- Fill Cup under icicle

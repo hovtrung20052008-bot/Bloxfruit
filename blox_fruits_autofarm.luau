@@ -1623,20 +1623,30 @@ task.spawn(function()
                     if not (Config.RunPuzzle or Config.AutoAllPuzzles or Config.RunSecretQuest or Config.AutoAllSecretQuests) then break end
                     statusText = string.format("Puzzle (%d/%d): %s", idx, #(targetPZ.Steps or {}), step.Type)
                     if step.Type == "TouchAll" then
-                        local root = workspace
-                        for _, seg in ipairs(step.Path or {}) do
-                            root = root and root:FindFirstChild(seg)
+                        local root = nil
+                        local waitRoot = os.clock() + 3
+                        while os.clock() < waitRoot do
+                            root = workspace
+                            for _, seg in ipairs(step.Path or {}) do
+                                root = root and root:FindFirstChild(seg)
+                            end
+                            if root then break end
+                            task.wait(0.25)
                         end
                         if root then
                             for _, d in ipairs(root:GetDescendants()) do
                                 if not (Config.RunPuzzle or Config.AutoAllPuzzles or Config.RunSecretQuest or Config.AutoAllSecretQuests) then break end
-                                if d:IsA("BasePart") and (not step.Filter or string.find(d.Name, step.Filter, 1, true) or (d.Parent and string.find(d.Parent.Name, step.Filter, 1, true))) then
-                                    flyWait(d.Position + Vector3.new(0, 3, 0), "Puzzle Touch: " .. d.Name)
+                                if d:IsA("BasePart") and (not step.Filter or string.find(d.Name, step.Filter, 1, true)) then
+                                    flyWait(d.Position + Vector3.new(0, 2, 0), "Puzzle Touch: " .. d.Name)
                                     local _, hrp = getChar()
-                                    if hrp and firetouchinterest then
-                                        pcall(function() firetouchinterest(hrp, d, 0); task.wait(0.05); firetouchinterest(hrp, d, 1) end)
+                                    if hrp then
+                                        hrp.Anchored = false
+                                        hrp.CFrame = d.CFrame
+                                        if firetouchinterest then
+                                            pcall(function() firetouchinterest(hrp, d, 0); task.wait(0.05); firetouchinterest(hrp, d, 1) end)
+                                        end
                                     end
-                                    task.wait(0.2)
+                                    task.wait(0.25)
                                 end
                             end
                         end
