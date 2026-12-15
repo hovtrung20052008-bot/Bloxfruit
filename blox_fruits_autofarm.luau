@@ -199,6 +199,10 @@ local function getChar()
 end
 
 local function getLiveSpawnPos(mobName, fallbackPos)
+    -- Use open outdoor courtyard spot for Prison so character & brought mobs stay outside cell walls
+    if mobName == "Prisoner" or mobName == "Dangerous Prisoner" then
+        return Vector3.new(5250, 6, 540)
+    end
     local wo = workspace:FindFirstChild("_WorldOrigin")
     local es = wo and wo:FindFirstChild("EnemySpawns")
     if es then
@@ -594,14 +598,14 @@ local function ensureClearHoverPos(pos)
     if workspace:FindFirstChild("Enemies") then table.insert(ignore, workspace.Enemies) end
     params.FilterDescendantsInstances = ignore
     local checkPos = pos
-    for _ = 1, 6 do
-        local hits = workspace:GetPartBoundsInRadius(checkPos, 2.5, params)
+    for _ = 1, 8 do
+        local hits = workspace:GetPartBoundsInRadius(checkPos, 4, params)
         local blocked = false
         for _, p in ipairs(hits) do
             if p.CanCollide then blocked = true break end
         end
         if not blocked then return checkPos end
-        checkPos = checkPos + Vector3.new(0, 5, 0)
+        checkPos = checkPos + Vector3.new(0, 6, 0)
     end
     return checkPos
 end
