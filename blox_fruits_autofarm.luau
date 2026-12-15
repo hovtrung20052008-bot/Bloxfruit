@@ -76,6 +76,9 @@ local Config = {
     SelectedSecretQuest = "Saber Expert (Prize: Saber Sword)",
     RunSecretQuest    = false,
     AutoAllSecretQuests = false,
+    SelectedPuzzle    = "Jungle 5-Button & Saber Puzzle",
+    RunPuzzle         = false,
+    AutoAllPuzzles    = false,
     AutoSecondSea     = false,
     AutoThirdSea      = false,
     LegacyRoutine     = "Bartilo", -- "Bartilo" | "Rip Indra" | "Factory" | "Shanks" | "Cake Prince" | "Auto Law" | "Phoenix"
@@ -1194,6 +1197,24 @@ for _, sq in ipairs(GameData.SecretQuests or {}) do
     end)
 end
 
+addSection(tabEventMain, "Puzzles (Per Sea)")
+local puzzleNames = {}
+for _, pz in ipairs(GameData.Puzzles or {}) do
+    table.insert(puzzleNames, pz.Name)
+end
+if #puzzleNames == 0 then puzzleNames = {"Jungle 5-Button & Saber Puzzle"} end
+addDropdown(tabEventMain, "Select Puzzle", puzzleNames, "SelectedPuzzle")
+addToggle(tabEventMain, "Run Selected Puzzle", "RunPuzzle")
+addToggle(tabEventMain, "Auto Solve All Puzzles (Current Sea)", "AutoAllPuzzles")
+for _, pz in ipairs(GameData.Puzzles or {}) do
+    addButton(tabEventMain, string.format("[Sea %d] %s -> %s", pz.Region, pz.Name, pz.Reward), function()
+        Config.SelectedPuzzle = pz.Name
+        Config.RunPuzzle = true
+        for _, r in ipairs(toggleRefreshers) do pcall(r) end
+        notify("Puzzle Solver", "Started: " .. pz.Name)
+    end)
+end
+
 -- 1B. STATS & REMOTE SHOP
 addSection(tabStatsShop, "Character Status (Live)")
 local charStatusLbl = Instance.new("TextLabel")
@@ -1579,6 +1600,71 @@ task.spawn(function()
             if Config.AutoSuperhuman and GameData.StyleUnlocks.Superhuman then
                 worked = true
                 for _, args in ipairs(GameData.StyleUnlocks.Superhuman.BuyArgs or {}) do pcall(function() CommF_:InvokeServer(unpack(args)) end) end
+            end
+
+            if Config.RunPuzzle or Config.AutoAllPuzzles then
+                worked = true
+                local targetPZ = nil
+                for _, pz in ipairs(GameData.Puzzles or {}) do
+                    if Config.AutoAllPuzzles then
+                        if pz.Region == detectedRegion then
+                            targetPZ = pz
+                            break
+                        end
+                    elseif pz.Name == Config.SelectedPuzzle then
+                        targetPZ = pz
+                        break
+                    end
+                end
+                if targetPZ then
+                    if targetPZ.Region ~= detectedRegion then
+                        statusText = string.format("Puzzle is in Sea %d!", targetPZ.Region)
+                        return
+                    end
+                    statusText = "Puzzle: " .. targetPZ.Name
+                    for _, rArgs in ipairs(targetPZ.Remotes or {}) do
+                        pcall(function() CommF_:InvokeServer(unpack(rArgs)) end)
+                    end
+                    if targetPZ.PartSearch then
+                        local _, hrp = getChar()
+                        for _, d in ipairs(workspace:GetDescendants()) do
+                            if not (Config.RunPuzzle or Config.AutoAllPuzzles) then break end
+                            if d:IsA("BasePart") then
+                                for _, kw in ipairs(targetPZ.PartSearch) do
+                                    if string.find(d.Name, kw, 1, true) then
+                                        tweenTo(d.CFrame)
+                                        if hrp and firetouchinterest then
+                                            pcall(function()
+                                                firetouchinterest(hrp, d, 0)
+                                                firetouchinterest(hrp, d, 1)
+                                            end)
+                                        end
+                                        local pp = d:FindFirstChildOfClass("ProximityPrompt")
+                                        if pp and type(fireproximityprompt) == "function" then pcall(fireproximityprompt, pp) end
+                                        task.wait(0.25)
+                                        break
+                                    end
+                                end
+                            end
+                        end
+                    end
+                    for _, pos in ipairs(targetPZ.Positions or {}) do
+                        if not (Config.RunPuzzle or Config.AutoAllPuzzles) then break end
+                        if not enterPortalIfNeeded(pos) then
+                            tweenTo(CFrame.new(pos + Vector3.new(0, 4, 0)))
+                        end
+                        task.wait(0.35)
+                    end
+                    if targetPZ.Boss then
+                        local boss = findNearestEnemy(targetPZ.Boss)
+                        if boss then
+                            if tweenTo(CFrame.new(boss.HumanoidRootPart.Position + Vector3.new(0, Config.FarmHeight, 0))) then
+                                attackTarget(boss)
+                            end
+                        end
+                    end
+                end
+                return
             end
 
             if Config.RunSecretQuest or Config.AutoAllSecretQuests then
