@@ -830,8 +830,8 @@ local BOSS_QUESTS = {
     ["Fishman Lord"]         = {Region = 1, Min = 425,  Quest = "FishmanQuest",        Level = 3, NPC = Vector3.new(61123, 19, 1569),   Spawn = Vector3.new(61352, 67, 1029)},
     ["Wysper"]               = {Region = 1, Min = 500,  Quest = "SkyExp1Quest",        Level = 3, NPC = Vector3.new(-5949, 5468, 2087), Spawn = Vector3.new(-6272, 5472, 1887)},
     ["Sky Warlord"]          = {Region = 1, Min = 500,  Quest = "SkyExp1Quest",        Level = 3, NPC = Vector3.new(-5949, 5468, 2087), Spawn = Vector3.new(-6272, 5472, 1887)},
-    ["Thunder God"]          = {Region = 1, Min = 575,  Quest = "SkyExp2Quest",        Level = 3, NPC = Vector3.new(-7903, 5636, -1412),Spawn = Vector3.new(-7126, 5596, 111)},
-    ["Lightning God"]        = {Region = 1, Min = 575,  Quest = "SkyExp2Quest",        Level = 3, NPC = Vector3.new(-7903, 5636, -1412),Spawn = Vector3.new(-7126, 5596, 111)},
+    ["Thunder God"]          = {Region = 1, Min = 575,  Quest = "SkyExp2Quest",        Level = 3, NPC = Vector3.new(-7034, 5590, 1353), Spawn = Vector3.new(-7126, 5596, 111)},
+    ["Lightning God"]        = {Region = 1, Min = 575,  Quest = "SkyExp2Quest",        Level = 3, NPC = Vector3.new(-7034, 5590, 1353), Spawn = Vector3.new(-7126, 5596, 111)},
     ["Cyborg"]               = {Region = 1, Min = 675,  Quest = "FountainQuest",       Level = 3, NPC = Vector3.new(5255, 39, 4050),    Spawn = Vector3.new(6252, 9, 4941)},
     -- Sea 2
     ["Diamond"]              = {Region = 2, Min = 750,  Quest = "Area1Quest",          Level = 3, NPC = Vector3.new(-427, 73, 1835),    Spawn = Vector3.new(-1736, 198, 13)},
@@ -3145,6 +3145,8 @@ task.spawn(function()
                 if bestQ then
                     if bestQ.Quest == "SkyExp1Quest" then
                         bestQ.NPC = (bestQ.Level == 1) and Vector3.new(-4309, 1086, -556) or Vector3.new(-5949, 5468, 2087)
+                    elseif bestQ.Quest == "SkyExp2Quest" then
+                        bestQ.NPC = Vector3.new(-7034, 5590, 1353)
                     end
                     local liveSpawn = getLiveSpawnPos(bestQ.Mob, bestQ.Spawn)
 
