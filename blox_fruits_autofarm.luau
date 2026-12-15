@@ -1842,32 +1842,50 @@ task.spawn(function()
                             task.wait(0.25)
                         end
                     end
-                    -- Fill Cup under Workspace.Map.Ice.ParticleDrop.Water
+                    local function isCupFilled()
+                        local cup = hasTool("Cup")
+                        if not cup then return false end
+                        for _, d in ipairs(cup:GetDescendants()) do
+                            if d:IsA("BasePart") and d.Transparency < 0.9 then
+                                local n = string.lower(d.Name)
+                                if string.find(n, "water", 1, true) or string.find(n, "liquid", 1, true) or (d.Color.B > 0.55 and d.Color.R < 0.45) then
+                                    return true
+                                end
+                            end
+                        end
+                        return false
+                    end
+
+                    -- Wait under Workspace.Map.Ice.ParticleDrop.Water until Cup has blue water inside
                     local waterDrop = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Ice") and workspace.Map.Ice:FindFirstChild("ParticleDrop") and workspace.Map.Ice.ParticleDrop:FindFirstChild("Water")
-                    local fillPos = (waterDrop and waterDrop:IsA("BasePart") and (waterDrop.Position - Vector3.new(0, 5, 0))) or Vector3.new(1330, 40, -1291)
-                    flyTo(fillPos, "Saber: Filling Cup at Water Drop")
+                    local fillPos = (waterDrop and waterDrop:IsA("BasePart") and (waterDrop.Position - Vector3.new(0, 3.5, 0))) or Vector3.new(1330, 42, -1291)
+                    flyTo(fillPos, "Saber: Waiting for Water in Cup...")
                     stopTween()
-                    for _ = 1, 8 do
-                        if not activeFlag() then break end
+                    local fillDeadline = os.clock() + 14
+                    while activeFlag() and os.clock() < fillDeadline and not isCupFilled() do
                         equipNamed("Cup")
                         waterDrop = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Ice") and workspace.Map.Ice:FindFirstChild("ParticleDrop") and workspace.Map.Ice.ParticleDrop:FindFirstChild("Water")
                         local _, hrp = getChar()
                         if hrp and waterDrop and waterDrop:IsA("BasePart") then
-                            hrp.CFrame = CFrame.new(waterDrop.Position - Vector3.new(0, 4, 0))
+                            hrp.CFrame = CFrame.new(waterDrop.Position - Vector3.new(0, 3.5, 0))
                             if firetouchinterest then pcall(function() firetouchinterest(hrp, waterDrop, 0); task.wait(0.05); firetouchinterest(hrp, waterDrop, 1) end) end
                         end
                         task.wait(0.35)
                     end
-                    -- Talk to Sick Man (exact NPC pos)
+                    -- Give filled Cup to Sick Man
                     local sickNpc = workspace:FindFirstChild("NPCs") and workspace.NPCs:FindFirstChild("Sick Man")
                     local sickPos = (sickNpc and sickNpc:FindFirstChild("HumanoidRootPart") and sickNpc.HumanoidRootPart.Position) or Vector3.new(1503, 77, -1298)
-                    flyTo(sickPos, "Saber: Sick Man")
+                    flyTo(sickPos, "Saber: Giving Water to Sick Man")
                     stopTween()
                     equipNamed("Cup")
-                    for _ = 1, 5 do
+                    for _ = 1, 6 do
                         if getProg().UsedCup or not activeFlag() then break end
                         pcall(function() CommF_:InvokeServer("ProQuestProgress", "SickMan") end)
                         task.wait(0.35)
+                    end
+                    if not getProg().UsedCup then
+                        statusText = "Saber: Retrying Cup..."
+                        return
                     end
                 end
 
