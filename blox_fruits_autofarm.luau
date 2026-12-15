@@ -221,6 +221,7 @@ local function getLiveSpawnPos(mobName, fallbackPos)
     return fallbackPos
 end
 
+local tweenTo, stopTween
 local function enterPortalIfNeeded(targetPos)
     if detectedRegion ~= 1 then return false end
     local _, hrp = getChar()
@@ -286,7 +287,7 @@ local function setFlightState(flying)
     end
 end
 
-local function stopTween()
+stopTween = function()
     if activeTween then
         pcall(function() activeTween:Cancel() end)
         activeTween = nil
@@ -303,7 +304,7 @@ local function stopTween()
 end
 
 local lastStreamReq = 0
-local function tweenTo(cf)
+tweenTo = function(cf)
     local _, hrp = getChar()
     if not hrp then return false end
     local targetPos = cf.Position
