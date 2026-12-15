@@ -58,6 +58,7 @@ local CONFIG_FILE = "bloxfruit_hub_config.json"
 local Config = {
     -- Main / Farming
     AutoFarmLevel     = false,
+    AutoBossFirst     = true,
     FarmWeapon        = "Melee", -- "Melee" | "Sword" | "Gun" | "Devil Fruit"
     FastAttack        = true,
     AutoQuest         = true,
@@ -584,6 +585,32 @@ local function bringMobs(mobName, anchorPos)
     end
 end
 
+local function findIslandBoss(nearPos)
+    local enemies = workspace:FindFirstChild("Enemies")
+    if not enemies then return nil end
+    local wo = workspace:FindFirstChild("_WorldOrigin")
+    local es = wo and wo:FindFirstChild("EnemySpawns")
+    local bossNames = {}
+    if es then
+        for _, v in ipairs(es:GetChildren()) do
+            if string.find(v.Name, "[Boss]", 1, true) and (v.Position - nearPos).Magnitude <= 1400 then
+                local cleanName = (v.Name:gsub("%s*%[Lv%.%s*%d+%]%s*%[Boss%]", "")):gsub("^%s*(.-)%s*$", "%1")
+                bossNames[cleanName] = true
+            end
+        end
+    end
+    for _, e in ipairs(enemies:GetChildren()) do
+        if bossNames[e.Name] or string.find(e.Name, "Boss", 1, true) then
+            local eHrp = e:FindFirstChild("HumanoidRootPart")
+            local eHum = e:FindFirstChildOfClass("Humanoid")
+            if eHrp and eHum and eHum.Health > 0 and (eHrp.Position - nearPos).Magnitude <= 1400 then
+                return e
+            end
+        end
+    end
+    return nil
+end
+
 local function findNearestEnemy(mobName)
     local enemies = workspace:FindFirstChild("Enemies")
     if not enemies then return nil end
@@ -1028,6 +1055,7 @@ addSlider(tabMain, "Fruit Finish HP % (Non-Melee)", 5, 60, "FruitFinishHPPercent
 addToggle(tabMain, "Skill Reach Assist (Lift Mobs + Aim)", "SkillReachAssist")
 addToggle(tabMain, "View Cam Lock While Farming", "AutoCamAim")
 addToggle(tabMain, "Auto Farm Level (Lv.1 -> Max)", "AutoFarmLevel")
+addToggle(tabMain, "Kill Island Boss First (When Spawned)", "AutoBossFirst")
 addToggle(tabMain, "Fast Attack (Client M1/Skill)", "FastAttack")
 addToggle(tabMain, "Auto Quest (Accept & Turn-in)", "AutoQuest")
 addToggle(tabMain, "Bring Mobs (AoE Pull)", "BringMobs")
@@ -1572,6 +1600,24 @@ task.spawn(function()
                     end
                     local liveSpawn = getLiveSpawnPos(bestQ.Mob, bestQ.Spawn)
                     if enterPortalIfNeeded(liveSpawn) then return end
+
+                    -- Beat the island/map boss first if spawned; otherwise farm normally until it spawns
+                    if Config.AutoBossFirst then
+                        local boss = findIslandBoss(liveSpawn)
+                        if boss and boss:FindFirstChild("HumanoidRootPart") then
+                            local bHrp = boss.HumanoidRootPart
+                            local bHover = bHrp.Position + Vector3.new(0, Config.FarmHeight, 0)
+                            local atBoss = tweenTo(CFrame.new(bHover))
+                            if atBoss then
+                                statusText = "Island Boss: " .. boss.Name
+                                attackTarget(boss)
+                            else
+                                statusText = "Moving to Boss: " .. boss.Name
+                            end
+                            return
+                        end
+                    end
+
                     local e = findNearestEnemy(bestQ.Mob)
                     local surfaceFinish = e and shouldUseFruitFinish(e)
                     local hoverPos = surfaceFinish and (liveSpawn + Vector3.new(0, 4, 6)) or (liveSpawn + Vector3.new(0, Config.FarmHeight, 0))
