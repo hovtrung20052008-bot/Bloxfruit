@@ -77,7 +77,7 @@ local Config = {
     AutoThirdSea      = false,
     LegacyRoutine     = "Bartilo", -- "Bartilo" | "Rip Indra" | "Factory" | "Shanks" | "Cake Prince" | "Auto Law" | "Phoenix"
     RunLegacyRoutine  = false,
-    TweenSpeed        = 240,
+    TweenSpeed        = 280,
     FarmHeight        = 15,
     FruitFinishHPPercent = 20,
     SkillReachAssist  = true,
@@ -1636,8 +1636,8 @@ task.spawn(function()
                     if Config.AutoQuest then
                         local qKey = bestQ.Quest .. "_" .. tostring(bestQ.Level)
                         local vis = isQuestWindowVisible()
-                        if not vis or (acceptedQuestKey and acceptedQuestKey ~= qKey) then
-                            if vis and acceptedQuestKey and acceptedQuestKey ~= qKey then
+                        if not vis or acceptedQuestKey ~= qKey then
+                            if vis then
                                 pcall(function() CommF_:InvokeServer("AbandonQuest") end)
                                 acceptedQuestKey = nil
                                 task.wait(0.2)
@@ -1645,16 +1645,14 @@ task.spawn(function()
                             local _, hrp = getChar()
                             if enterPortalIfNeeded(bestQ.NPC) then return end
                             if hrp and (hrp.Position - bestQ.NPC).Magnitude > 14 then
-                                statusText = "Quest NPC: " .. bestQ.Mob
+                                statusText = string.format("Quest NPC: %s (%dm)", bestQ.Mob, math.floor((hrp.Position - bestQ.NPC).Magnitude))
                                 tweenTo(CFrame.new(bestQ.NPC + Vector3.new(0, 4, 0)))
                                 return
                             end
                             stopTween()
-                            local okQ, resQ = pcall(function() return CommF_:InvokeServer("StartQuest", bestQ.Quest, bestQ.Level) end)
+                            local okQ = pcall(function() return CommF_:InvokeServer("StartQuest", bestQ.Quest, bestQ.Level) end)
                             if okQ then acceptedQuestKey = qKey end
                             task.wait(0.25)
-                        elseif vis and not acceptedQuestKey then
-                            acceptedQuestKey = qKey
                         end
                     end
                     local liveSpawn = getLiveSpawnPos(bestQ.Mob, bestQ.Spawn)
@@ -1697,7 +1695,9 @@ task.spawn(function()
                             end
                         end
                     else
-                        statusText = "Moving to " .. bestQ.Mob
+                        local _, hrp = getChar()
+                        local rem = hrp and math.floor((hrp.Position - hoverPos).Magnitude) or 0
+                        statusText = string.format("Moving to %s (%dm)", bestQ.Mob, rem)
                     end
                 end
             end
