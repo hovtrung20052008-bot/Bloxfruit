@@ -277,10 +277,11 @@ local snipingMapFruit = false
 local function setFlightState(flying)
     if isFlying == flying then return end
     isFlying = flying
-    local char, hrp = getChar()
+    local char, hrp, hum = getChar()
     if not hrp then return end
     local bv = hrp:FindFirstChild("BloxHubAntiGrav")
     if flying then
+        if hum then hum.PlatformStand = true end
         if not bv then
             bv = Instance.new("BodyVelocity")
             bv.Name = "BloxHubAntiGrav"
@@ -295,6 +296,7 @@ local function setFlightState(flying)
             end
         end
     else
+        if hum then hum.PlatformStand = false end
         if bv then bv:Destroy() end
         if char then
             for _, p in ipairs(char:GetDescendants()) do
@@ -393,22 +395,8 @@ tweenTo = function(cf)
         return false
     end
 
-    -- Obstacle avoidance: if a wall/building is ahead, fly high directly above targetPos first, then drop down
+    -- Straight smooth noclip flight through objects between maps (PlatformStand + Stepped CanCollide=false)
     local flightTarget = targetPos
-    local horizDist = Vector2.new(hrp.Position.X - targetPos.X, hrp.Position.Z - targetPos.Z).Magnitude
-    if horizDist > 25 and hrp.Position.X < 50000 and hrp.Position.Y < targetPos.Y + 65 then
-        local params = RaycastParams.new()
-        params.FilterType = Enum.RaycastFilterType.Exclude
-        local ignore = {char}
-        if workspace:FindFirstChild("Enemies") then table.insert(ignore, workspace.Enemies) end
-        params.FilterDescendantsInstances = ignore
-        local dir = (targetPos - hrp.Position).Unit * math.min(d - 10, 80)
-        local hit = workspace:Raycast(hrp.Position, dir, params)
-        if hit and hit.Instance and hit.Instance.CanCollide then
-            local safeY = math.max(hrp.Position.Y, targetPos.Y) + 85
-            flightTarget = Vector3.new(targetPos.X, safeY, targetPos.Z)
-        end
-    end
 
     lastFlightCheckPos = hrp.Position
     lastFlightMoveTime = os.clock()
@@ -2146,12 +2134,25 @@ table.insert(connections, LocalPlayer.CharacterAdded:Connect(function()
     isFlying = false
     activeTween = nil
     lastTweenPos = nil
+    lastGoalPos = nil
+    lastFlightCheckPos = nil
+    lastFlightMoveTime = nil
     steadyHoverPos = nil
     lastPlayerHP = nil
     dodgeEvadeUntil = 0
+    cachedGroundKey = nil
+    cachedGroundPos = nil
 end))
 
--- Periodic 45s Anti-AFK heartbeat (prevents 20-min Roblox idle disconnect)
+-- Instant Anti-AFK on Roblox Idled signal + 45s heartbeat (prevents 20-min idle disconnect)
+table.insert(connections, LocalPlayer.Idled:Connect(function()
+    if Config.AntiAFK then
+        pcall(function()
+            VirtualUser:CaptureController()
+            VirtualUser:ClickButton2(Vector2.new())
+        end)
+    end
+end))
 task.spawn(function()
     while alive do
         task.wait(45)
@@ -2164,9 +2165,13 @@ task.spawn(function()
     end
 end)
 
--- Main Farming Loop
+-- Main Farming Loop (with Watchdog recovery against 20-min remote hangs)
+local farmLoopGen = 0
+local lastFarmHeartbeat = os.clock()
+local function startMainFarmLoop(myGen)
 task.spawn(function()
-    while alive do
+    while alive and farmLoopGen == myGen do
+        lastFarmHeartbeat = os.clock()
         local worked = false
         local okLoop, errLoop = pcall(function()
             local lvl = getDataVal("Level", 1)
@@ -3009,6 +3014,25 @@ task.spawn(function()
             statusText = "Err: " .. tostring(errLoop)
         end
         task.wait(worked and (Config.FastAttack and 0.015 or 0.12) or 0.25)
+    end
+end)
+end
+
+farmLoopGen = 1
+startMainFarmLoop(farmLoopGen)
+
+-- Watchdog: if main farm loop stalls for >15s (e.g., hung remote after 20 min), recover cleanly
+task.spawn(function()
+    while alive do
+        task.wait(5)
+        if (Config.AutoFarmLevel or Config.AutoBossOnly) and (os.clock() - lastFarmHeartbeat) > 15 then
+            farmLoopGen = farmLoopGen + 1
+            lastFarmHeartbeat = os.clock()
+            cachedGroundKey = nil
+            cachedGroundPos = nil
+            pcall(stopTween)
+            startMainFarmLoop(farmLoopGen)
+        end
     end
 end)
 
