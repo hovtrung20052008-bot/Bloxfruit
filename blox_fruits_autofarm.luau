@@ -1994,15 +1994,13 @@ task.spawn(function()
                         local _, _, hum = getChar()
                         if hum then
                             if lastPlayerHP and hum.Health < lastPlayerHP then
-                                dodgeEvadeUntil = os.clock() + 1.4
+                                dodgeEvadeUntil = os.clock() + 1.2
                             end
                             lastPlayerHP = hum.Health
                         end
-                        local evading = os.clock() < dodgeEvadeUntil
-                        local rad = evading and (Config.DodgeRadius + 10) or Config.DodgeRadius
-                        local yBoost = evading and 20 or 0
-                        local ang = os.clock() * (evading and 6.0 or 4.5)
-                        dodgeOff = Vector3.new(math.cos(ang) * rad, yBoost, math.sin(ang) * rad)
+                        if os.clock() < dodgeEvadeUntil then
+                            dodgeOff = Vector3.new(0, 28, 0)
+                        end
                     end
                     local hoverPos = liveSpawn + Vector3.new(0, Config.FarmHeight, 0) + dodgeOff
                     local atSpot = tweenTo(CFrame.new(hoverPos))
