@@ -179,6 +179,9 @@ local toggleRefreshers = {}
 local espHighlights = {}
 local statusText = "Idle"
 local waitingSince = nil
+local puzzleProgress = {}   -- [puzzleName] = lastCompletedStepIdx
+local puzzleCompleted = {}  -- [puzzleName] = true
+local puzzleTouched = {}    -- [Instance] = true
 
 local function notify(title, msg)
     pcall(function()
@@ -1206,6 +1209,12 @@ if #puzzleNames == 0 then puzzleNames = {"Jungle 5-Button & Saber Puzzle"} end
 addDropdown(tabEventMain, "Select Puzzle", puzzleNames, "SelectedPuzzle")
 addToggle(tabEventMain, "Run Selected Puzzle", "RunPuzzle")
 addToggle(tabEventMain, "Auto Solve All Puzzles (Current Sea)", "AutoAllPuzzles")
+addButton(tabEventMain, "Reset Puzzle Progress", function()
+    puzzleProgress = {}
+    puzzleCompleted = {}
+    puzzleTouched = {}
+    notify("Puzzle Solver", "Cleared saved puzzle progress.")
+end)
 for _, pz in ipairs(GameData.Puzzles or {}) do
     addButton(tabEventMain, string.format("[Sea %d] %s -> %s", pz.Region, pz.Name, pz.Reward), function()
         Config.SelectedPuzzle = pz.Name
@@ -1619,89 +1628,117 @@ task.spawn(function()
                     end
                     return false
                 end
+                local function hasToolInInv(toolName)
+                    if not toolName then return false end
+                    local char = LocalPlayer.Character
+                    local bp = LocalPlayer:FindFirstChild("Backpack")
+                    for _, cont in ipairs({char, bp}) do
+                        if cont then
+                            for _, t in ipairs(cont:GetChildren()) do
+                                if t:IsA("Tool") and string.find(t.Name, toolName, 1, true) then return true end
+                            end
+                        end
+                    end
+                    return false
+                end
+                local startFrom = (puzzleProgress[targetPZ.Name] or 0) + 1
                 for idx, step in ipairs(targetPZ.Steps or {}) do
                     if not (Config.RunPuzzle or Config.AutoAllPuzzles or Config.RunSecretQuest or Config.AutoAllSecretQuests) then break end
-                    statusText = string.format("Puzzle (%d/%d): %s", idx, #(targetPZ.Steps or {}), step.Type)
-                    if step.Type == "TouchAll" then
-                        local root = nil
-                        local waitRoot = os.clock() + 3
-                        while os.clock() < waitRoot do
-                            root = workspace
-                            for _, seg in ipairs(step.Path or {}) do
-                                root = root and root:FindFirstChild(seg)
+                    if idx < startFrom then
+                        -- Skip already completed step
+                    else
+                        statusText = string.format("Puzzle (%d/%d): %s", idx, #(targetPZ.Steps or {}), step.Type)
+                        if step.Type == "TouchAll" then
+                            local root = nil
+                            local waitRoot = os.clock() + 3
+                            while os.clock() < waitRoot do
+                                root = workspace
+                                for _, seg in ipairs(step.Path or {}) do
+                                    root = root and root:FindFirstChild(seg)
+                                end
+                                if root then break end
+                                task.wait(0.25)
                             end
-                            if root then break end
-                            task.wait(0.25)
-                        end
-                        if root then
-                            for _, d in ipairs(root:GetDescendants()) do
-                                if not (Config.RunPuzzle or Config.AutoAllPuzzles or Config.RunSecretQuest or Config.AutoAllSecretQuests) then break end
-                                if d:IsA("BasePart") and (not step.Filter or string.find(d.Name, step.Filter, 1, true)) then
-                                    flyWait(d.Position + Vector3.new(0, 2, 0), "Puzzle Touch: " .. d.Name)
-                                    local _, hrp = getChar()
-                                    if hrp then
-                                        hrp.Anchored = false
-                                        hrp.CFrame = d.CFrame
-                                        if firetouchinterest then
-                                            pcall(function() firetouchinterest(hrp, d, 0); task.wait(0.05); firetouchinterest(hrp, d, 1) end)
+                            if root then
+                                for _, d in ipairs(root:GetDescendants()) do
+                                    if not (Config.RunPuzzle or Config.AutoAllPuzzles or Config.RunSecretQuest or Config.AutoAllSecretQuests) then break end
+                                    if d:IsA("BasePart") and not puzzleTouched[d] and (not step.Filter or string.find(d.Name, step.Filter, 1, true)) then
+                                        flyWait(d.Position + Vector3.new(0, 2, 0), "Puzzle Touch: " .. d.Name)
+                                        local _, hrp = getChar()
+                                        if hrp then
+                                            hrp.Anchored = false
+                                            hrp.CFrame = d.CFrame
+                                            if firetouchinterest then
+                                                pcall(function() firetouchinterest(hrp, d, 0); task.wait(0.05); firetouchinterest(hrp, d, 1) end)
+                                            end
+                                            puzzleTouched[d] = true
+                                        end
+                                        task.wait(0.25)
+                                    end
+                                end
+                            end
+                        elseif step.Type == "MoveAndTouch" and step.Pos then
+                            if not (step.ToolHint and hasToolInInv(step.ToolHint)) then
+                                flyWait(step.Pos, "Puzzle: " .. (step.ToolHint or "Touch"))
+                                local _, hrp = getChar()
+                                if hrp and step.ToolHint then
+                                    for _, d in ipairs(workspace:GetDescendants()) do
+                                        if d:IsA("BasePart") and string.find(d.Name, step.ToolHint, 1, true) and (d.Position - hrp.Position).Magnitude <= 40 then
+                                            if firetouchinterest then pcall(function() firetouchinterest(hrp, d, 0); firetouchinterest(hrp, d, 1) end) end
                                         end
                                     end
-                                    task.wait(0.25)
+                                end
+                                task.wait(0.35)
+                            end
+                        elseif step.Type == "EquipAndMove" and step.Pos then
+                            local _, _, hum = getChar()
+                            local bp = LocalPlayer:FindFirstChild("Backpack")
+                            if hum and bp and step.Tool then
+                                for _, t in ipairs(bp:GetChildren()) do
+                                    if t:IsA("Tool") and string.find(t.Name, step.Tool, 1, true) then hum:EquipTool(t) break end
                                 end
                             end
-                        end
-                    elseif step.Type == "MoveAndTouch" and step.Pos then
-                        flyWait(step.Pos, "Puzzle: " .. (step.ToolHint or "Touch"))
-                        local _, hrp = getChar()
-                        if hrp and step.ToolHint then
-                            for _, d in ipairs(workspace:GetDescendants()) do
-                                if d:IsA("BasePart") and string.find(d.Name, step.ToolHint, 1, true) and (d.Position - hrp.Position).Magnitude <= 40 then
-                                    if firetouchinterest then pcall(function() firetouchinterest(hrp, d, 0); firetouchinterest(hrp, d, 1) end) end
+                            flyWait(step.Pos, "Puzzle Equip: " .. (step.Tool or "Item"))
+                            task.wait(0.4)
+                        elseif step.Type == "MoveAndRemote" and step.Pos then
+                            flyWait(step.Pos, "Puzzle NPC...")
+                            if step.Remote then pcall(function() CommF_:InvokeServer(unpack(step.Remote)) end) end
+                            task.wait(0.35)
+                        elseif step.Type == "KillMob" and step.Mob then
+                            local sp = getLiveSpawnPos(step.Mob, step.Pos)
+                            flyWait(sp + Vector3.new(0, Config.FarmHeight, 0), "Puzzle Boss: " .. step.Mob)
+                            equipWeapon(Config.FarmWeapon)
+                            local streamWait = os.clock() + 4
+                            local mob = findNearestEnemy(step.Mob)
+                            while not mob and alive and os.clock() < streamWait and (Config.RunPuzzle or Config.AutoAllPuzzles or Config.RunSecretQuest or Config.AutoAllSecretQuests) do
+                                task.wait(0.25)
+                                mob = findNearestEnemy(step.Mob)
+                            end
+                            local bossDeadAt = os.clock() + 60
+                            while alive and (Config.RunPuzzle or Config.AutoAllPuzzles or Config.RunSecretQuest or Config.AutoAllSecretQuests) and os.clock() < bossDeadAt do
+                                mob = findNearestEnemy(step.Mob)
+                                if not mob then break end
+                                local mHrp = mob:FindFirstChild("HumanoidRootPart")
+                                if mHrp then
+                                    tweenTo(CFrame.new(mHrp.Position + Vector3.new(0, Config.FarmHeight, 0)))
+                                    local _, hrp = getChar()
+                                    if hrp and (hrp.Position - mHrp.Position).Magnitude <= 40 then
+                                        attackTarget(mob)
+                                    end
                                 end
+                                task.wait(0.05)
                             end
                         end
-                        task.wait(0.35)
-                    elseif step.Type == "EquipAndMove" and step.Pos then
-                        local char, _, hum = getChar()
-                        local bp = LocalPlayer:FindFirstChild("Backpack")
-                        if hum and bp and step.Tool then
-                            for _, t in ipairs(bp:GetChildren()) do
-                                if t:IsA("Tool") and string.find(t.Name, step.Tool, 1, true) then hum:EquipTool(t) break end
-                            end
-                        end
-                        flyWait(step.Pos, "Puzzle Equip: " .. (step.Tool or "Item"))
-                        task.wait(0.4)
-                    elseif step.Type == "MoveAndRemote" and step.Pos then
-                        flyWait(step.Pos, "Puzzle NPC...")
-                        if step.Remote then pcall(function() CommF_:InvokeServer(unpack(step.Remote)) end) end
-                        task.wait(0.35)
-                    elseif step.Type == "KillMob" and step.Mob then
-                        local sp = getLiveSpawnPos(step.Mob, step.Pos)
-                        flyWait(sp + Vector3.new(0, Config.FarmHeight, 0), "Puzzle Boss: " .. step.Mob)
-                        equipWeapon(Config.FarmWeapon)
-                        -- Wait briefly for boss to stream in after arriving
-                        local streamWait = os.clock() + 4
-                        local mob = findNearestEnemy(step.Mob)
-                        while not mob and alive and os.clock() < streamWait and (Config.RunPuzzle or Config.AutoAllPuzzles or Config.RunSecretQuest or Config.AutoAllSecretQuests) do
-                            task.wait(0.25)
-                            mob = findNearestEnemy(step.Mob)
-                        end
-                        local bossDeadAt = os.clock() + 60
-                        while alive and (Config.RunPuzzle or Config.AutoAllPuzzles or Config.RunSecretQuest or Config.AutoAllSecretQuests) and os.clock() < bossDeadAt do
-                            mob = findNearestEnemy(step.Mob)
-                            if not mob then break end
-                            local mHrp = mob:FindFirstChild("HumanoidRootPart")
-                            if mHrp then
-                                tweenTo(CFrame.new(mHrp.Position + Vector3.new(0, Config.FarmHeight, 0)))
-                                local _, hrp = getChar()
-                                if hrp and (hrp.Position - mHrp.Position).Magnitude <= 40 then
-                                    attackTarget(mob)
-                                end
-                            end
-                            task.wait(0.05)
+                        if (Config.RunPuzzle or Config.AutoAllPuzzles or Config.RunSecretQuest or Config.AutoAllSecretQuests) then
+                            puzzleProgress[targetPZ.Name] = idx
                         end
                     end
                 end
+                if (puzzleProgress[targetPZ.Name] or 0) >= #(targetPZ.Steps or {}) then
+                    puzzleCompleted[targetPZ.Name] = true
+                    notify("Puzzle Solver", "Completed: " .. targetPZ.Name)
+                end
+                stopTween()
             end
 
             if Config.RunPuzzle or Config.AutoAllPuzzles then
@@ -1709,12 +1746,17 @@ task.spawn(function()
                 local targetPZ = nil
                 for _, pz in ipairs(GameData.Puzzles or {}) do
                     if Config.AutoAllPuzzles then
-                        if pz.Region == detectedRegion then targetPZ = pz; break end
+                        if pz.Region == detectedRegion and not puzzleCompleted[pz.Name] then targetPZ = pz; break end
                     elseif pz.Name == Config.SelectedPuzzle then
                         targetPZ = pz; break
                     end
                 end
-                runPuzzleRoutine(targetPZ)
+                if targetPZ then
+                    runPuzzleRoutine(targetPZ)
+                else
+                    Config.AutoAllPuzzles = false
+                    notify("Puzzle Solver", "All Sea " .. detectedRegion .. " puzzles completed!")
+                end
                 Config.RunPuzzle = false
                 for _, r in ipairs(toggleRefreshers) do pcall(r) end
                 return
