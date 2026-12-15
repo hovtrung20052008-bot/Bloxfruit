@@ -1446,8 +1446,61 @@ addToggle(tabEcon, "Auto Store Fruit (Inventory)", "AutoStoreFruit")
 addToggle(tabEcon, "Auto Buy Items", "AutoBuyItems")
 addToggle(tabEcon, "Auto Buy Fighting Styles", "AutoBuyStyles")
 addButton(tabEcon, "Buy Random Fruit (Zioles/Cousin)", function()
-    pcall(function() CommF_:InvokeServer("Cousin", "Buy") end)
-    notify("Economy", "Requested Random Fruit purchase.")
+    local lvl = getDataVal("Level", 1)
+    if lvl < 50 then
+        notify("Random Fruit", "Requires Level 50+ (Current: Lv." .. lvl .. ").")
+        return
+    end
+    task.spawn(function()
+        local gachaPosBySea = {
+            [1] = Vector3.new(-1442, 61, 14),
+            [2] = Vector3.new(-388, 73, 297),
+            [3] = Vector3.new(-12550, 337, -7505),
+        }
+        local gachaPos = gachaPosBySea[detectedRegion] or gachaPosBySea[1]
+        local npcFolder = workspace:FindFirstChild("NPCs")
+        local gachaNpc = npcFolder and (npcFolder:FindFirstChild("Blox Fruit Gacha") or npcFolder:FindFirstChild("Zioles"))
+        if gachaNpc and gachaNpc:FindFirstChild("HumanoidRootPart") then
+            gachaPos = gachaNpc.HumanoidRootPart.Position
+        end
+
+        statusText = "Moving to Zioles (Gacha)..."
+        local deadline = os.clock() + 30
+        while alive and os.clock() < deadline do
+            local _, hrp = getChar()
+            if not hrp then break end
+            if enterPortalIfNeeded(gachaPos) then
+                task.wait(0.25)
+            elseif (hrp.Position - gachaPos).Magnitude <= 14 then
+                break
+            else
+                tweenTo(CFrame.new(gachaPos + Vector3.new(0, 4, 0)))
+                task.wait(0.15)
+            end
+        end
+        stopTween()
+
+        local _, chk = pcall(function() return CommF_:InvokeServer("Cousin", "Check") end)
+        local ok, res = pcall(function() return CommF_:InvokeServer("Cousin", "Buy") end)
+        statusText = "Idle"
+
+        local gotFruit = nil
+        local bp = LocalPlayer:FindFirstChild("Backpack")
+        if bp then
+            for _, t in ipairs(bp:GetChildren()) do
+                if t:IsA("Tool") and string.find(t.Name, "Fruit", 1, true) then
+                    gotFruit = t.Name
+                end
+            end
+        end
+        if gotFruit and ok and (res == 1 or res == true or type(res) == "string") then
+            notify("Random Fruit", "Received: " .. gotFruit .. "!")
+        elseif type(res) == "string" then
+            notify("Random Fruit", res)
+        else
+            notify("Random Fruit", "Result: " .. tostring(res or chk or "On cooldown or insufficient Beli"))
+        end
+    end)
 end)
 addToggle(tabEcon, "Auto Delete/Drop Trash Fruits", "DeleteRandomFruit")
 
