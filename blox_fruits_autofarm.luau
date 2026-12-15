@@ -87,7 +87,7 @@ local Config = {
     LegacyRoutine     = "Bartilo", -- "Bartilo" | "Rip Indra" | "Factory" | "Shanks" | "Cake Prince" | "Auto Law" | "Phoenix"
     RunLegacyRoutine  = false,
     TweenSpeed        = 200,
-    FarmHeight        = 28,
+    FarmHeight        = 16,
     AutoDodge         = true,
     DodgeRadius       = 18,
     FruitFinishHPPercent = 20,
@@ -664,8 +664,8 @@ ensureClearHoverPos = function(pos)
     if workspace:FindFirstChild("Enemies") then table.insert(ignore, workspace.Enemies) end
     params.FilterDescendantsInstances = ignore
     local checkPos = pos
-    for _ = 1, 10 do
-        local hits = workspace:GetPartBoundsInRadius(checkPos, 2.2, params)
+    for _ = 1, 3 do
+        local hits = workspace:GetPartBoundsInRadius(checkPos, 1.5, params)
         local blocked = false
         for _, p in ipairs(hits) do
             if p.CanCollide then blocked = true break end
@@ -673,7 +673,7 @@ ensureClearHoverPos = function(pos)
         if not blocked then return checkPos end
         checkPos = checkPos + Vector3.new(0, 4, 0)
     end
-    return checkPos
+    return pos
 end
 
 local function getSafeSidePos(centerPos)
@@ -2939,7 +2939,7 @@ task.spawn(function()
                             lastPlayerHP = hum.Health
                         end
                         if os.clock() < dodgeEvadeUntil then
-                            dodgeOff = Vector3.new(0, 28, 0)
+                            dodgeOff = Vector3.new(0, 12, 0)
                         end
                     end
                     local farmAnchor = (bestQ.Quest == "PrisonerQuest") and Vector3.new(5285, 8, 455) or liveSpawn
