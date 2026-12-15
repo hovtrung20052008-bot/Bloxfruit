@@ -1319,7 +1319,7 @@ end
 
 addSection(tabStatsShop, "Shop (Requirement Check, Auto-Fulfill & Buy)")
 local shopGoalLbl = Instance.new("TextLabel")
-shopGoalLbl.Size = UDim2.new(1, 0, 0, 42)
+shopGoalLbl.Size = UDim2.new(1, 0, 0, 62)
 shopGoalLbl.BackgroundColor3 = Color3.fromRGB(26, 29, 37)
 shopGoalLbl.Font = Enum.Font.Code
 shopGoalLbl.TextSize = 11
@@ -1327,7 +1327,7 @@ shopGoalLbl.TextColor3 = Color3.fromRGB(255, 220, 140)
 shopGoalLbl.TextXAlignment = Enum.TextXAlignment.Left
 shopGoalLbl.TextYAlignment = Enum.TextYAlignment.Top
 shopGoalLbl.TextWrapped = true
-shopGoalLbl.Text = "  Shop Goal: Idle (Select an item & click Buy)"
+shopGoalLbl.Text = "  Shop Goal: Select an item to see requirements"
 shopGoalLbl.Parent = tabStatsShop
 Instance.new("UICorner", shopGoalLbl).CornerRadius = UDim.new(0, 6)
 
@@ -1589,6 +1589,85 @@ local function evaluateShopStep(category, itemName, entry, goal)
     return true, "All requirements met! Ready to buy.", nil
 end
 
+local function getMissingRequirementsList(category, itemName)
+    local entry = SHOP_CATALOG[category] and SHOP_CATALOG[category][itemName]
+    if not entry then return {} end
+    local missing = {}
+    local lv = getDataVal("Level", 1)
+    local beli = getDataVal("Beli", 0)
+    local frags = getDataVal("Fragments", 0)
+
+    if entry.Sea and entry.Sea ~= detectedRegion then
+        table.insert(missing, string.format("Sea %d (Currently Sea %d)", entry.Sea, detectedRegion))
+    end
+    if entry.MinLv and lv < entry.MinLv then
+        table.insert(missing, string.format("Lv.%d (Have %d)", entry.MinLv, lv))
+    end
+    if entry.ReqSaberPuzzle then
+        local okP, prog = pcall(function() return CommF_:InvokeServer("ProQuestProgress") end)
+        if not (okP and type(prog) == "table" and prog.KilledShanks == true) then
+            table.insert(missing, "Saber Expert Puzzle")
+        end
+    end
+    if entry.PreStyles and entry.PreMastery then
+        for _, reqStyle in ipairs(entry.PreStyles) do
+            local tool = findOwnedToolByName(reqStyle)
+            if not tool then
+                table.insert(missing, string.format("%s (%d Mastery)", reqStyle, entry.PreMastery))
+            else
+                local m = getToolMastery(tool)
+                if m < entry.PreMastery then
+                    table.insert(missing, string.format("%s Mastery %d (%d/%d)", reqStyle, entry.PreMastery, m, entry.PreMastery))
+                end
+            end
+        end
+    end
+    if entry.PreSwords and entry.PreMastery then
+        for _, reqSword in ipairs(entry.PreSwords) do
+            local tool = findOwnedToolByName(reqSword)
+            local invItem = not tool and getInventoryItemInfo(reqSword) or nil
+            if not tool and not invItem then
+                table.insert(missing, string.format("Own %s (%d Mastery)", reqSword, entry.PreMastery))
+            else
+                local m = tool and getToolMastery(tool) or (invItem and (invItem.Mastery or 0)) or 0
+                if m < entry.PreMastery then
+                    table.insert(missing, string.format("%s Mastery %d (%d/%d)", reqSword, entry.PreMastery, m, entry.PreMastery))
+                end
+            end
+        end
+    end
+    if entry.Beli and entry.Beli > 0 and beli < entry.Beli then
+        table.insert(missing, string.format("%d Beli (Have %d)", entry.Beli, beli))
+    end
+    if entry.Frags and entry.Frags > 0 and frags < entry.Frags then
+        table.insert(missing, string.format("%d Frags (Have %d)", entry.Frags, frags))
+    end
+    return missing
+end
+
+local function previewShopItem(category, itemName)
+    if activeShopGoal then return end
+    task.spawn(function()
+        if category == "Melee" and findOwnedToolByName(itemName) then
+            shopGoalLbl.TextColor3 = Color3.fromRGB(150, 240, 175)
+            shopGoalLbl.Text = "  Selected: " .. itemName .. "\n  Status: Already equipped!"
+            return
+        elseif category == "Sword" and (findOwnedToolByName(itemName) or getInventoryItemInfo(itemName)) then
+            shopGoalLbl.TextColor3 = Color3.fromRGB(150, 240, 175)
+            shopGoalLbl.Text = "  Selected: " .. itemName .. "\n  Status: Already owned in inventory!"
+            return
+        end
+        local missing = getMissingRequirementsList(category, itemName)
+        if #missing == 0 then
+            shopGoalLbl.TextColor3 = Color3.fromRGB(150, 240, 175)
+            shopGoalLbl.Text = "  Selected: " .. itemName .. "\n  Requirements: All met! Ready to buy."
+        else
+            shopGoalLbl.TextColor3 = Color3.fromRGB(255, 200, 110)
+            shopGoalLbl.Text = "  Selected: " .. itemName .. "\n  Missing: " .. table.concat(missing, " | ")
+        end
+    end)
+end
+
 local function tryRemoteBuy(category, itemName)
     local entry = SHOP_CATALOG[category] and SHOP_CATALOG[category][itemName]
     if not entry then return end
@@ -1596,11 +1675,13 @@ local function tryRemoteBuy(category, itemName)
     -- Check if already equipped/owned in Backpack/Character or Inventory (for Swords/Guns)
     if category == "Melee" and findOwnedToolByName(itemName) then
         notify("Shop", itemName .. " is already equipped!")
+        shopGoalLbl.TextColor3 = Color3.fromRGB(150, 240, 175)
         shopGoalLbl.Text = "  Shop Goal: Already equipped " .. itemName
         return
     elseif category == "Sword" and (findOwnedToolByName(itemName) or getInventoryItemInfo(itemName)) then
         notify("Shop", itemName .. " is already owned! Equipping...")
         pcall(function() CommF_:InvokeServer("LoadItem", itemName) end)
+        shopGoalLbl.TextColor3 = Color3.fromRGB(150, 240, 175)
         shopGoalLbl.Text = "  Shop Goal: Already owned " .. itemName
         return
     end
@@ -1621,14 +1702,12 @@ local function tryRemoteBuy(category, itemName)
     activeShopGoal = goal
 
     task.spawn(function()
-        local ready, desc, action = evaluateShopStep(category, itemName, entry, goal)
-        if not ready then
-            notify("Shop Requirements", string.format("%s: %s", itemName, desc))
-            shopGoalLbl.Text = string.format("  Shop Goal: %s\n  %s", itemName, desc)
-            if not action then
-                activeShopGoal = nil
-                return
-            end
+        local missingAll = getMissingRequirementsList(category, itemName)
+        if #missingAll > 0 then
+            local missingStr = table.concat(missingAll, " | ")
+            notify("Shop Missing Requirements", string.format("%s needs: %s", itemName, missingStr))
+            shopGoalLbl.TextColor3 = Color3.fromRGB(255, 200, 110)
+            shopGoalLbl.Text = string.format("  Shop Goal: %s\n  Missing: %s", itemName, missingStr)
         end
 
         local lastDesc = ""
@@ -1636,13 +1715,16 @@ local function tryRemoteBuy(category, itemName)
             local okReady, stepDesc, stepAction = evaluateShopStep(category, itemName, entry, goal)
             if okReady then
                 stopShopGoalHelpers(goal)
-                shopGoalLbl.Text = string.format("  Shop Goal: %s\n  Buying from seller...", itemName)
+                shopGoalLbl.TextColor3 = Color3.fromRGB(150, 240, 175)
+                shopGoalLbl.Text = string.format("  Shop Goal: %s\n  Requirements met! Buying from seller...", itemName)
                 local bought, res = travelAndInvokeBuy(itemName, entry)
                 if bought then
                     notify("Shop", "Purchased & equipped " .. itemName .. "!")
+                    shopGoalLbl.TextColor3 = Color3.fromRGB(150, 240, 175)
                     shopGoalLbl.Text = "  Shop Goal: Completed " .. itemName .. "!"
                 else
                     notify("Shop Failed", string.format("Could not buy %s (Server: %s)", itemName, tostring(res)))
+                    shopGoalLbl.TextColor3 = Color3.fromRGB(255, 130, 130)
                     shopGoalLbl.Text = "  Shop Goal: Failed - " .. tostring(res)
                 end
                 activeShopGoal = nil
@@ -1651,13 +1733,16 @@ local function tryRemoteBuy(category, itemName)
 
             if stepDesc ~= lastDesc then
                 lastDesc = stepDesc
-                shopGoalLbl.Text = string.format("  Shop Goal: %s\n  %s", itemName, stepDesc)
+                shopGoalLbl.TextColor3 = Color3.fromRGB(255, 220, 140)
+                shopGoalLbl.Text = string.format("  Shop Goal: %s\n  Working: %s", itemName, stepDesc)
             end
             if stepAction then
                 stepAction()
             else
                 stopShopGoalHelpers(goal)
                 notify("Shop Blocked", string.format("%s: %s", itemName, stepDesc))
+                shopGoalLbl.TextColor3 = Color3.fromRGB(255, 130, 130)
+                shopGoalLbl.Text = string.format("  Shop Goal: Blocked - %s", stepDesc)
                 activeShopGoal = nil
                 return
             end
@@ -1671,20 +1756,22 @@ addButton(tabStatsShop, "Cancel Shop Auto-Goal", function()
         local name = activeShopGoal.ItemName
         stopShopGoalHelpers(activeShopGoal)
         activeShopGoal = nil
+        shopGoalLbl.TextColor3 = Color3.fromRGB(255, 220, 140)
         shopGoalLbl.Text = "  Shop Goal: Cancelled (" .. name .. ")"
         notify("Shop", "Cancelled auto-goal for " .. name)
     else
+        shopGoalLbl.TextColor3 = Color3.fromRGB(255, 220, 140)
         shopGoalLbl.Text = "  Shop Goal: Idle"
     end
 end)
 
-addDropdown(tabStatsShop, "Melee Style", {"Dark Step", "Electric", "Water Kung Fu", "Dragon Breath", "Superhuman", "Death Step", "Sharkman Karate", "Electric Claw", "Dragon Talon", "Godhuman"}, "SelectedShopMelee")
+addDropdown(tabStatsShop, "Melee Style", {"Dark Step", "Electric", "Water Kung Fu", "Dragon Breath", "Superhuman", "Death Step", "Sharkman Karate", "Electric Claw", "Dragon Talon", "Godhuman"}, "SelectedShopMelee", function(v) previewShopItem("Melee", v) end)
 addButton(tabStatsShop, "Buy Selected Melee", function() tryRemoteBuy("Melee", Config.SelectedShopMelee) end)
 
-addDropdown(tabStatsShop, "Sword", {"Katana", "Cutlass", "Dual Katana", "Iron Mace", "Shark Saw", "Triple Katana", "Pipe", "Dual-Headed Blade", "Soul Cane", "Bisento", "True Triple Katana"}, "SelectedShopSword")
+addDropdown(tabStatsShop, "Sword", {"Katana", "Cutlass", "Dual Katana", "Iron Mace", "Shark Saw", "Triple Katana", "Pipe", "Dual-Headed Blade", "Soul Cane", "Bisento", "True Triple Katana"}, "SelectedShopSword", function(v) previewShopItem("Sword", v) end)
 addButton(tabStatsShop, "Buy Selected Sword", function() tryRemoteBuy("Sword", Config.SelectedShopSword) end)
 
-addDropdown(tabStatsShop, "Gun / Haki / Item", {"Buso Haki", "Geppo", "Soru", "Observation Haki", "Slingshot", "Musket", "Flintlock", "Refined Slingshot", "Refined Flintlock", "Cannon", "Kabucha"}, "SelectedShopItem")
+addDropdown(tabStatsShop, "Gun / Haki / Item", {"Buso Haki", "Geppo", "Soru", "Observation Haki", "Slingshot", "Musket", "Flintlock", "Refined Slingshot", "Refined Flintlock", "Cannon", "Kabucha"}, "SelectedShopItem", function(v) previewShopItem("Item", v) end)
 addButton(tabStatsShop, "Buy Selected Item", function() tryRemoteBuy("Item", Config.SelectedShopItem) end)
 
 -- 2. SEA EVENTS / RAIDING
