@@ -613,32 +613,18 @@ local function attackTarget(mob)
         local hits = needWeaken
         if not hits then
             local _, myHrp = getChar()
+            hits = {{mob, mHrp}}
             local enemies = workspace:FindFirstChild("Enemies")
-            local pool = {}
-            local maxHP = 0
             if enemies and myHrp then
                 local maxRange = math.min(Config.KillAuraRange or 45, 50)
                 for _, e in ipairs(enemies:GetChildren()) do
-                    local eHrp = e:FindFirstChild("HumanoidRootPart")
-                    local eHum = e:FindFirstChildOfClass("Humanoid")
-                    if eHrp and eHum and eHum.Health > 0 and (eHrp.Position - myHrp.Position).Magnitude <= maxRange then
-                        if eHum.Health > maxHP then maxHP = eHum.Health end
-                        table.insert(pool, {Mob = e, Hrp = eHrp, HP = eHum.Health})
+                    if e ~= mob then
+                        local eHrp = e:FindFirstChild("HumanoidRootPart")
+                        local eHum = e:FindFirstChildOfClass("Humanoid")
+                        if eHrp and eHum and eHum.Health > 0 and (eHrp.Position - myHrp.Position).Magnitude <= maxRange then
+                            table.insert(hits, {e, eHrp})
+                        end
                     end
-                end
-            end
-            table.sort(pool, function(a, b) return a.HP > b.HP end)
-            hits = {}
-            -- Equalize HP: hit only the higher-HP mobs until all pulled mobs match within 15% HP, then kill all together
-            local threshold = maxHP * 0.85
-            for _, item in ipairs(pool) do
-                if item.HP >= threshold then
-                    table.insert(hits, {item.Mob, item.Hrp})
-                end
-            end
-            if #hits == 0 then
-                for _, item in ipairs(pool) do
-                    table.insert(hits, {item.Mob, item.Hrp})
                 end
             end
         end
