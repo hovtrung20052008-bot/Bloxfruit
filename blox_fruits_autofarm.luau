@@ -1571,6 +1571,7 @@ local SHOP_CATALOG = {
         ["Electric Claw"]   = {Sea = 3, MinLv = 1500, Beli = 3000000, Frags = 5000, Pos = Vector3.new(-10371, 331, -10131), NpcName = "Previous Hero",         Args = {"BuyElectricClaw"},   PreStyles = {"Electric"}, PreMastery = 400, QuestType = "ElectricClawRun", Guide = "Sea 3 Floating Turtle | Electric 400 + 30s Mansion Run Quest + 3M Beli + 5k Frags"},
         ["Dragon Talon"]    = {Sea = 3, MinLv = 1500, Beli = 3000000, Frags = 5000, Pos = Vector3.new(5662, 1211, 865),     NpcName = "Uzoth",                 Args = {"BuyDragonTalon"},    PreStyles = {"Dragon Breath"}, PreMastery = 400, QuestType = "FireEssence", Guide = "Sea 3 Hydra/Haunted | Dragon Breath 400 + Fire Essence (Death King Bones) + 3M Beli + 5k Frags"},
         ["Godhuman"]        = {Sea = 3, MinLv = 1500, Beli = 5000000, Frags = 5000, Pos = Vector3.new(-13776, 334, -9876),  NpcName = "Ancient Monk",          Args = {"BuyGodhuman"},       PreStyles = {"Superhuman", "Death Step", "Sharkman Karate", "Electric Claw", "Dragon Talon"}, PreMastery = 400, QuestType = "GodhumanMats", Guide = "Sea 3 Floating Turtle | All 5 Styles 400 + Mats (10 Scale, 20 Tail, 10 Droplet, 20 Ore) + 5M Beli + 5k Frags"},
+        ["Sanguine Art"]    = {Sea = 3, MinLv = 1500, Beli = 5000000, Frags = 5000, Pos = Vector3.new(-16500, 22, -190),   NpcName = "Shafi",                 Args = {"BuySanguineArt"},    QuestType = "SanguineArtMats", Guide = "Sea 3 Tiki Outpost | 1 Leviathan Heart (Danger Lv.6 Co-op) + 20 Wisp + 20 Fang + 2 Dark Frag + 5M Beli + 5k Frags"},
     },
     Sword = {
         ["Katana"]            = {Sea = 1, MinLv = 1,   Beli = 1000,    Frags = 0, Pos = Vector3.new(1080, 16, 1465),    Args = {"BuyItem", "Katana"}},
@@ -1932,10 +1933,12 @@ local function evaluateShopStep(category, itemName, entry, goal)
                 stopTween()
                 pcall(function() CommF_:InvokeServer("BuyElectricClaw", "Start") end)
                 local mansionPos = Vector3.new(-12550, 337, -7505)
-                local dl2 = os.clock() + 28
+                local dl2 = os.clock() + 30
                 while alive and os.clock() < dl2 do
                     local _, hrp = getChar()
                     if not hrp or (hrp.Position - mansionPos).Magnitude <= 18 then break end
+                    local rem = math.max(0, dl2 - os.clock())
+                    shopGoalLbl.Text = string.format("  Shop Goal: %s [In Progress]\n  Task: Mansion Speedrun (Remaining: %.1fs)", itemName, rem)
                     tweenTo(CFrame.new(mansionPos + Vector3.new(0, 4, 0)))
                     task.wait(0.1)
                 end
@@ -1981,6 +1984,49 @@ local function evaluateShopStep(category, itemName, entry, goal)
                         end
                         isShopping = false
                     end
+                end
+            end
+            if goal then goal.QuestDone = true end
+        elseif entry.QuestType == "SanguineArtMats" then
+            local lh = getInventoryItemInfo("Leviathan Heart")
+            if not lh or (lh.Count or 0) < 1 then
+                return false, "Need 1 Leviathan Heart (Co-op Beast Hunter Boat in Danger Lv.6 -> Tiki Outpost)", nil
+            end
+            local df = getInventoryItemInfo("Dark Fragment")
+            if not df or (df.Count or 0) < 2 then
+                return false, string.format("Need Dark Fragment (%d/2 - Defeat Darkbeard in Sea 2)", df and (df.Count or 0) or 0), nil
+            end
+            local wisp = getInventoryItemInfo("Demonic Wisp")
+            local wCount = wisp and (wisp.Count or 0) or 0
+            if wCount < 20 then
+                return false, string.format("Farming Demonic Wisp (%d/20)", wCount), function()
+                    stopShopGoalHelpers(goal)
+                    isShopping = true
+                    local m = findNearestEnemy("Demonic Soul")
+                    local dest = (m and m:FindFirstChild("HumanoidRootPart")) and m.HumanoidRootPart.Position or Vector3.new(-9505, 172, 6158)
+                    if tweenTo(CFrame.new(dest + Vector3.new(0, Config.FarmHeight, 0))) then
+                        bringMobs("Demonic Soul", dest)
+                        if m then attackTarget(m) end
+                    end
+                    isShopping = false
+                end
+            end
+            local fang = getInventoryItemInfo("Vampire Fang")
+            local fCount = fang and (fang.Count or 0) or 0
+            if fCount < 20 then
+                if detectedRegion ~= 2 then
+                    return false, string.format("Need Vampire Fang (%d/20 - Farm Vampires in Sea 2)", fCount), nil
+                end
+                return false, string.format("Farming Vampire Fang (%d/20)", fCount), function()
+                    stopShopGoalHelpers(goal)
+                    isShopping = true
+                    local m = findNearestEnemy("Vampire")
+                    local dest = (m and m:FindFirstChild("HumanoidRootPart")) and m.HumanoidRootPart.Position or Vector3.new(-6030, 6, -1313)
+                    if tweenTo(CFrame.new(dest + Vector3.new(0, Config.FarmHeight, 0))) then
+                        bringMobs("Vampire", dest)
+                        if m then attackTarget(m) end
+                    end
+                    isShopping = false
                 end
             end
             if goal then goal.QuestDone = true end
@@ -2052,6 +2098,7 @@ local function getMissingRequirementsList(category, itemName)
                 ElectricClawRun = "30s Mansion Speedrun Quest",
                 FireEssence = "Fire Essence (Death King Bones)",
                 GodhumanMats = "Godhuman Materials",
+                SanguineArtMats = "Leviathan Heart + 20 Wisp + 20 Fang + 2 Dark Frag",
             })[entry.QuestType]
             if qLabel then table.insert(missing, qLabel) end
         end
@@ -2066,20 +2113,20 @@ local function previewShopItem(category, itemName)
         local guideLine = (entry and entry.Guide) and ("\n  Guide: " .. entry.Guide) or ""
         if category == "Melee" and findOwnedToolByName(itemName) then
             shopGoalLbl.TextColor3 = Color3.fromRGB(150, 240, 175)
-            shopGoalLbl.Text = "  Selected: " .. itemName .. " (Equipped!)" .. guideLine
+            shopGoalLbl.Text = "  Selected: " .. itemName .. " [Equipped / Free Re-equip]" .. guideLine
             return
         elseif category == "Sword" and (findOwnedToolByName(itemName) or getInventoryItemInfo(itemName)) then
             shopGoalLbl.TextColor3 = Color3.fromRGB(150, 240, 175)
-            shopGoalLbl.Text = "  Selected: " .. itemName .. " (Owned!)" .. guideLine
+            shopGoalLbl.Text = "  Selected: " .. itemName .. " [Owned]" .. guideLine
             return
         end
         local missing = getMissingRequirementsList(category, itemName)
         if #missing == 0 then
             shopGoalLbl.TextColor3 = Color3.fromRGB(150, 240, 175)
-            shopGoalLbl.Text = "  Selected: " .. itemName .. " (All met! Click Buy)" .. guideLine
+            shopGoalLbl.Text = "  Selected: " .. itemName .. " [Eligible - Click Buy]" .. guideLine
         else
             shopGoalLbl.TextColor3 = Color3.fromRGB(255, 200, 110)
-            shopGoalLbl.Text = "  Selected: " .. itemName .. guideLine .. "\n  Missing: " .. table.concat(missing, " | ")
+            shopGoalLbl.Text = "  Selected: " .. itemName .. " [Not Started]" .. guideLine .. "\n  Missing: " .. table.concat(missing, " | ")
         end
     end)
 end
@@ -2186,7 +2233,7 @@ addButton(tabStatsShop, "Cancel Shop Auto-Goal", function()
     end
 end)
 
-addDropdown(tabStatsShop, "Melee Style", {"Dark Step", "Electric", "Water Kung Fu", "Dragon Breath", "Superhuman", "Death Step", "Sharkman Karate", "Electric Claw", "Dragon Talon", "Godhuman"}, "SelectedShopMelee", function(v) previewShopItem("Melee", v) end)
+addDropdown(tabStatsShop, "Melee Style", {"Dark Step", "Electric", "Water Kung Fu", "Dragon Breath", "Superhuman", "Death Step", "Sharkman Karate", "Electric Claw", "Dragon Talon", "Godhuman", "Sanguine Art"}, "SelectedShopMelee", function(v) previewShopItem("Melee", v) end)
 addButton(tabStatsShop, "Buy Selected Melee", function() tryRemoteBuy("Melee", Config.SelectedShopMelee) end)
 
 addDropdown(tabStatsShop, "Sword", {"Katana", "Cutlass", "Dual Katana", "Iron Mace", "Shark Saw", "Triple Katana", "Pipe", "Dual-Headed Blade", "Soul Cane", "Bisento", "Saber", "True Triple Katana"}, "SelectedShopSword", function(v) previewShopItem("Sword", v) end)
