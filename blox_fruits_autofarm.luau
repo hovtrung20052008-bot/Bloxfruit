@@ -2871,6 +2871,16 @@ task.spawn(function()
                     table.sort(unlocked, function(a, b) return a.Min > b.Min end)
                     if not Config.AutoBestExpQuest then return unlocked[1] end
 
+                    -- If a normal quest is already active and we haven't unlocked a newer quest above it, finish it first
+                    if isQuestWindowVisible() and acceptedQuestKey then
+                        for _, q in ipairs(unlocked) do
+                            local qKey = q.Quest .. "_" .. tostring(q.Level)
+                            if qKey == acceptedQuestKey and q.Min >= unlocked[1].Min - 30 then
+                                return q
+                            end
+                        end
+                    end
+
                     local enemies = workspace:FindFirstChild("Enemies")
                     local bestQ, bestRate = unlocked[1], -1
                     local limit = math.min(#unlocked, 4)
@@ -2896,11 +2906,10 @@ task.spawn(function()
                         local estDps = math.max(40, curLv * 14)
                         local killCount = 8
                         local aoeFactor = Config.BringMobs and 0.45 or 1.0
-                        local respawnPenalty = (aliveCount == 0) and 8 or (aliveCount < 3 and 3 or 0)
-                        local estTime = math.max(4, travelTime + ((killCount * avgHP * aoeFactor) / estDps) + respawnPenalty)
+                        local estTime = math.max(4, travelTime + ((killCount * avgHP * aoeFactor) / estDps))
                         local rate = estExp / estTime
 
-                        -- Blend with measured live quest completion time & level/EXP gain if available
+                        -- Blend with measured live quest completion time if available
                         local perf = questPerf[qKey]
                         if perf and perf.runs >= 1 and perf.avgTime > 0 then
                             local measuredRate = estExp / perf.avgTime
