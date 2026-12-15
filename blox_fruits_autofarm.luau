@@ -77,7 +77,7 @@ local Config = {
     AutoThirdSea      = false,
     LegacyRoutine     = "Bartilo", -- "Bartilo" | "Rip Indra" | "Factory" | "Shanks" | "Cake Prince" | "Auto Law" | "Phoenix"
     RunLegacyRoutine  = false,
-    TweenSpeed        = 220,
+    TweenSpeed        = 280,
     FarmHeight        = 15,
     FruitFinishHPPercent = 20,
     SkillReachAssist  = true,
@@ -310,7 +310,7 @@ local function tweenTo(cf)
         end)
     end
 
-    if d <= 20 then
+    if d <= 35 then
         if activeTween then
             pcall(function() activeTween:Cancel() end)
             activeTween = nil
@@ -555,7 +555,10 @@ local function attackTarget(mob)
             pcall(function()
                 RegisterAttack:FireServer(0)
                 RegisterHit:FireServer(hits[1][2], hits)
+                RegisterAttack:FireServer(0)
+                RegisterHit:FireServer(hits[1][2], hits)
             end)
+            return
         end
     end
     if tool and os.clock() - lastToolActivate >= 0.15 then
@@ -564,7 +567,12 @@ local function attackTarget(mob)
     end
 end
 
+local cachedGroundKey, cachedGroundPos = nil, nil
 local function getSafeGroundPos(basePos)
+    local key = string.format("%.0f_%.0f_%.0f", basePos.X, basePos.Y, basePos.Z)
+    if cachedGroundKey == key and cachedGroundPos then
+        return cachedGroundPos
+    end
     local params = RaycastParams.new()
     params.FilterType = Enum.RaycastFilterType.Exclude
     local ignore = {}
@@ -573,10 +581,9 @@ local function getSafeGroundPos(basePos)
     params.FilterDescendantsInstances = ignore
     -- Raycast from +12 studs (avoids hitting high prison roofs) down to -50
     local res = workspace:Raycast(basePos + Vector3.new(0, 12, 0), Vector3.new(0, -62, 0), params)
-    if res then
-        return Vector3.new(basePos.X, math.max(basePos.Y, res.Position.Y + 3.2), basePos.Z)
-    end
-    return basePos + Vector3.new(0, 3.2, 0)
+    local out = res and Vector3.new(basePos.X, math.max(basePos.Y, res.Position.Y + 3.2), basePos.Z) or (basePos + Vector3.new(0, 3.2, 0))
+    cachedGroundKey, cachedGroundPos = key, out
+    return out
 end
 
 local function ensureClearHoverPos(pos)
@@ -1700,7 +1707,11 @@ task.spawn(function()
             warn("[AutoFarm]", errLoop)
             statusText = "Err: " .. tostring(errLoop)
         end
-        task.wait(worked and (Config.FastAttack and 0.02 or 0.12) or 0.25)
+        if worked and Config.FastAttack then
+            RunService.Heartbeat:Wait()
+        else
+            task.wait(worked and 0.12 or 0.25)
+        end
     end
 end)
 
