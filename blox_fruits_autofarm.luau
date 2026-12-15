@@ -219,6 +219,13 @@ local function setFlightState(flying)
     else
         if hum then hum.PlatformStand = false end
         if bv then bv:Destroy() end
+        if char then
+            for _, p in ipairs(char:GetDescendants()) do
+                if p:IsA("BasePart") and (p.Name == "HumanoidRootPart" or p.Name == "Torso" or p.Name == "UpperTorso" or p.Name == "LowerTorso" or p.Name == "Head") then
+                    p.CanCollide = true
+                end
+            end
+        end
     end
 end
 
@@ -230,16 +237,32 @@ local function stopTween()
     lastTweenPos = nil
     steadyHoverPos = nil
     local _, hrp = getChar()
-    if hrp then hrp.Anchored = false end
+    if hrp then
+        local exactStopPos = hrp.Position
+        hrp.Anchored = false
+        hrp.AssemblyLinearVelocity = Vector3.zero
+        hrp.AssemblyAngularVelocity = Vector3.zero
+        hrp.CFrame = CFrame.new(exactStopPos)
+    end
     setFlightState(false)
 end
 
+local lastStreamReq = 0
 local function tweenTo(cf)
     local _, hrp = getChar()
     if not hrp then return false end
     local targetPos = cf.Position
     local uprightCF = CFrame.new(targetPos)
     local d = (hrp.Position - targetPos).Magnitude
+
+    if os.clock() - lastStreamReq >= 0.8 then
+        lastStreamReq = os.clock()
+        task.spawn(function()
+            pcall(function() LocalPlayer:RequestStreamAroundAsync(targetPos) end)
+            pcall(function() LocalPlayer:RequestStreamAroundAsync(hrp.Position) end)
+        end)
+    end
+
     if d <= 20 then
         if activeTween then
             pcall(function() activeTween:Cancel() end)
