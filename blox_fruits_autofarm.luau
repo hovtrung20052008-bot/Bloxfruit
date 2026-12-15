@@ -855,6 +855,48 @@ local function findBossQuest(bossName)
     return BOSS_QUESTS[clean] or BOSS_QUESTS[bossName]
 end
 
+local QUEST_NPC_NAMES = {
+    BanditQuest1    = {"Bandit Quest Giver"},
+    JungleQuest     = {"Adventurer"},
+    BuggyQuest1     = {"Pirate Adventurer"},
+    DesertQuest     = {"Desert Adventurer"},
+    SnowQuest       = {"Villager"},
+    MarineQuest2    = {"Marine Leader"},
+    SkyQuest        = {"Sky Adventurer"},
+    PrisonerQuest   = {"Prisoner Quest Giver", "Jail Keeper"},
+    ImpelQuest      = {"Warden", "Head Jailer"},
+    ColosseumQuest  = {"Colosseum Quest Giver"},
+    MagmaQuest      = {"The Mayor"},
+    FishmanQuest    = {"King Neptune"},
+    SkyExp1Quest    = {"Mole"},
+    SkyExp2Quest    = {"Sky Quest Giver 2"},
+    FountainQuest   = {"Freezeburg Quest Giver"},
+}
+
+local function resolveLiveQuestNpcPos(questName, fallbackPos)
+    local names = QUEST_NPC_NAMES[questName]
+    local npcs = workspace:FindFirstChild("NPCs")
+    if names and npcs then
+        local bestPos, bestDist = nil, 900
+        for _, nName in ipairs(names) do
+            for _, npc in ipairs(npcs:GetChildren()) do
+                if npc.Name == nName then
+                    local nHrp = npc:FindFirstChild("HumanoidRootPart")
+                    if nHrp then
+                        local d = (nHrp.Position - fallbackPos).Magnitude
+                        if d < bestDist then
+                            bestDist = d
+                            bestPos = nHrp.Position
+                        end
+                    end
+                end
+            end
+        end
+        if bestPos then return bestPos end
+    end
+    return fallbackPos
+end
+
 local function findIslandBoss(nearPos)
     local enemies = workspace:FindFirstChild("Enemies")
     if not enemies then return nil end
@@ -3091,10 +3133,11 @@ task.spawn(function()
                                 task.wait(0.2)
                             end
                             local _, hrp = getChar()
-                            if enterPortalIfNeeded(targetBQ.NPC) then statusText = "Entering Portal..."; return end
-                            if hrp and (hrp.Position - targetBQ.NPC).Magnitude > 14 then
-                                statusText = string.format("Boss Quest NPC: %s (%dm)", targetName, math.floor((hrp.Position - targetBQ.NPC).Magnitude))
-                                tweenTo(CFrame.new(targetBQ.NPC + Vector3.new(0, 4, 0)))
+                            local npcPos = resolveLiveQuestNpcPos(targetBQ.Quest, targetBQ.NPC)
+                            if enterPortalIfNeeded(npcPos) then statusText = "Entering Portal..."; return end
+                            if hrp and (hrp.Position - npcPos).Magnitude > 14 then
+                                statusText = string.format("Boss Quest NPC: %s (%dm)", targetName, math.floor((hrp.Position - npcPos).Magnitude))
+                                tweenTo(CFrame.new(npcPos + Vector3.new(0, 4, 0)))
                                 return
                             end
                             stopTween()
@@ -3167,10 +3210,11 @@ task.spawn(function()
                                             task.wait(0.2)
                                         end
                                         local _, hrp = getChar()
-                                        if enterPortalIfNeeded(bq.NPC) then statusText = "Entering Portal..."; return end
-                                        if hrp and (hrp.Position - bq.NPC).Magnitude > 14 then
-                                            statusText = string.format("Boss Quest NPC: %s (%dm)", boss.Name, math.floor((hrp.Position - bq.NPC).Magnitude))
-                                            tweenTo(CFrame.new(bq.NPC + Vector3.new(0, 4, 0)))
+                                        local npcPos = resolveLiveQuestNpcPos(bq.Quest, bq.NPC)
+                                        if enterPortalIfNeeded(npcPos) then statusText = "Entering Portal..."; return end
+                                        if hrp and (hrp.Position - npcPos).Magnitude > 14 then
+                                            statusText = string.format("Boss Quest NPC: %s (%dm)", boss.Name, math.floor((hrp.Position - npcPos).Magnitude))
+                                            tweenTo(CFrame.new(npcPos + Vector3.new(0, 4, 0)))
                                             return
                                         end
                                         stopTween()
@@ -3207,10 +3251,11 @@ task.spawn(function()
                                 task.wait(0.2)
                             end
                             local _, hrp = getChar()
-                            if enterPortalIfNeeded(bestQ.NPC) then statusText = "Entering Portal..."; return end
-                            if hrp and (hrp.Position - bestQ.NPC).Magnitude > 14 then
-                                statusText = string.format("Quest NPC: %s (%dm)", bestQ.Mob, math.floor((hrp.Position - bestQ.NPC).Magnitude))
-                                tweenTo(CFrame.new(bestQ.NPC + Vector3.new(0, 4, 0)))
+                            local npcPos = resolveLiveQuestNpcPos(bestQ.Quest, bestQ.NPC)
+                            if enterPortalIfNeeded(npcPos) then statusText = "Entering Portal..."; return end
+                            if hrp and (hrp.Position - npcPos).Magnitude > 14 then
+                                statusText = string.format("Quest NPC: %s (%dm)", bestQ.Mob, math.floor((hrp.Position - npcPos).Magnitude))
+                                tweenTo(CFrame.new(npcPos + Vector3.new(0, 4, 0)))
                                 return
                             end
                             stopTween()
