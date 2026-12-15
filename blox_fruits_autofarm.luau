@@ -1725,8 +1725,184 @@ task.spawn(function()
                 for _, args in ipairs(GameData.StyleUnlocks.Superhuman.BuyArgs or {}) do pcall(function() CommF_:InvokeServer(unpack(args)) end) end
             end
 
+            local function runSaberPuzzle()
+                local function getProg()
+                    local ok, res = pcall(function() return CommF_:InvokeServer("ProQuestProgress") end)
+                    return (ok and type(res) == "table") and res or {}
+                end
+                local function activeFlag()
+                    return alive and (Config.RunPuzzle or Config.AutoAllPuzzles or Config.RunSecretQuest or Config.AutoAllSecretQuests)
+                end
+                local function flyTo(pos, label)
+                    local deadline = os.clock() + 30
+                    while activeFlag() and os.clock() < deadline do
+                        statusText = label
+                        if tweenTo(CFrame.new(pos)) then return true end
+                        task.wait(0.1)
+                    end
+                    return false
+                end
+                local function hasTool(name)
+                    local char = LocalPlayer.Character
+                    local bp = LocalPlayer:FindFirstChild("Backpack")
+                    for _, cont in ipairs({char, bp}) do
+                        if cont then
+                            for _, t in ipairs(cont:GetChildren()) do
+                                if t:IsA("Tool") and string.find(t.Name, name, 1, true) then return t end
+                            end
+                        end
+                    end
+                    return nil
+                end
+                local function equipNamed(name)
+                    local t = hasTool(name)
+                    local _, _, hum = getChar()
+                    if t and hum and t.Parent ~= LocalPlayer.Character then hum:EquipTool(t) end
+                    return t
+                end
+
+                local prog = getProg()
+                -- Step 1: 5 Jungle Plates -> Opens Underground Torch Door
+                if not prog.UsedTorch and not hasTool("Torch") then
+                    flyTo(Vector3.new(-1601, 37, 153), "Saber: Streaming Jungle...")
+                    local qp = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Jungle") and workspace.Map.Jungle:FindFirstChild("QuestPlates")
+                    local door = qp and qp:FindFirstChild("Door")
+                    if qp and (not door or door.CanCollide) then
+                        for i = 1, 5 do
+                            if not activeFlag() then return end
+                            local plate = qp:FindFirstChild("Plate" .. i)
+                            local btn = plate and plate:FindFirstChild("Button")
+                            if btn and btn:IsA("BasePart") then
+                                flyTo(btn.Position + Vector3.new(0, 2, 0), "Saber: Plate " .. i .. "/5")
+                                local _, hrp = getChar()
+                                if hrp then
+                                    hrp.Anchored = false
+                                    hrp.CFrame = btn.CFrame
+                                    if firetouchinterest then pcall(function() firetouchinterest(hrp, btn, 0); task.wait(0.08); firetouchinterest(hrp, btn, 1) end) end
+                                end
+                                task.wait(0.3)
+                            end
+                        end
+                    end
+                    -- Grab Torch
+                    local torchPart = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Jungle") and workspace.Map.Jungle:FindFirstChild("Torch")
+                    local tPos = (torchPart and torchPart:IsA("BasePart") and torchPart.Position) or Vector3.new(-1679, 20, 171)
+                    flyTo(tPos, "Saber: Grabbing Torch")
+                    local _, hrp = getChar()
+                    if hrp and torchPart then
+                        hrp.Anchored = false
+                        hrp.CFrame = torchPart.CFrame
+                        if firetouchinterest then pcall(function() firetouchinterest(hrp, torchPart, 0); task.wait(0.1); firetouchinterest(hrp, torchPart, 1) end) end
+                    end
+                    task.wait(0.4)
+                end
+
+                -- Step 2: Burn Desert House Door with Torch & Grab Cup
+                prog = getProg()
+                if not prog.UsedTorch then
+                    equipNamed("Torch")
+                    flyTo(Vector3.new(1113, 5, 4365), "Saber: Burning Desert Door")
+                    local desert = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Desert")
+                    local burn = desert and desert:FindFirstChild("Burn")
+                    local burnPart = burn and (burn:FindFirstChild("Fire") or burn:FindFirstChildWhichIsA("BasePart"))
+                    local _, hrp = getChar()
+                    if hrp and burnPart then
+                        hrp.Anchored = false
+                        hrp.CFrame = burnPart.CFrame
+                        if firetouchinterest then pcall(function() firetouchinterest(hrp, burnPart, 0); task.wait(0.1); firetouchinterest(hrp, burnPart, 1) end) end
+                    end
+                    task.wait(0.6)
+                end
+
+                -- Step 3: Grab Cup -> Fill under Icicle -> Talk to Sick Man
+                prog = getProg()
+                if not prog.UsedCup then
+                    if not hasTool("Cup") then
+                        flyTo(Vector3.new(1113, 5, 4365), "Saber: Grabbing Cup")
+                        local cupPart = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Desert") and workspace.Map.Desert:FindFirstChild("Cup", true)
+                        local _, hrp = getChar()
+                        if hrp and cupPart and cupPart:IsA("BasePart") then
+                            hrp.Anchored = false
+                            hrp.CFrame = cupPart.CFrame
+                            if firetouchinterest then pcall(function() firetouchinterest(hrp, cupPart, 0); task.wait(0.1); firetouchinterest(hrp, cupPart, 1) end) end
+                        end
+                        task.wait(0.4)
+                    end
+                    equipNamed("Cup")
+                    flyTo(Vector3.new(1395, 37, -1324), "Saber: Filling Cup")
+                    task.wait(1.0)
+                    flyTo(Vector3.new(1386, 87, -1298), "Saber: Sick Man")
+                    pcall(function() CommF_:InvokeServer("ProQuestProgress", "SickMan") end)
+                    task.wait(0.4)
+                end
+
+                -- Step 4: Rich Man -> Mob Leader -> Rich Man (Relic)
+                prog = getProg()
+                if not prog.KilledMob then
+                    flyTo(Vector3.new(-1140, 5, 3829), "Saber: Rich Man")
+                    pcall(function() CommF_:InvokeServer("ProQuestProgress", "RichSon") end)
+                    task.wait(0.3)
+                    flyTo(Vector3.new(-2848, 7, 5342) + Vector3.new(0, Config.FarmHeight, 0), "Saber: Mob Leader")
+                    equipWeapon(Config.FarmWeapon)
+                    local sw = os.clock() + 4
+                    while activeFlag() and not findNearestEnemy("Mob Leader") and os.clock() < sw do task.wait(0.25) end
+                    local dl = os.clock() + 45
+                    while activeFlag() and os.clock() < dl do
+                        local mob = findNearestEnemy("Mob Leader")
+                        if not mob then break end
+                        if tweenTo(CFrame.new(mob.HumanoidRootPart.Position + Vector3.new(0, Config.FarmHeight, 0))) then
+                            attackTarget(mob)
+                        end
+                        task.wait(0.05)
+                    end
+                end
+                prog = getProg()
+                if not prog.UsedRelic and not hasTool("Relic") then
+                    flyTo(Vector3.new(-1140, 5, 3829), "Saber: Getting Relic")
+                    pcall(function() CommF_:InvokeServer("ProQuestProgress", "RichSon") end)
+                    task.wait(0.4)
+                end
+
+                -- Step 5: Open Relic Door (Workspace.Map.Jungle.Final.Part)
+                prog = getProg()
+                if not prog.UsedRelic then
+                    equipNamed("Relic")
+                    local finalPart = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Jungle") and workspace.Map.Jungle:FindFirstChild("Final") and workspace.Map.Jungle.Final:FindFirstChild("Part")
+                    local doorPos = (finalPart and finalPart:IsA("BasePart") and finalPart.Position) or Vector3.new(-1462.5, 44.5, 44.8)
+                    flyTo(doorPos, "Saber: Opening Relic Door")
+                    local _, hrp = getChar()
+                    if hrp and finalPart then
+                        hrp.Anchored = false
+                        hrp.CFrame = finalPart.CFrame
+                        if firetouchinterest then pcall(function() firetouchinterest(hrp, finalPart, 0); task.wait(0.1); firetouchinterest(hrp, finalPart, 1) end) end
+                    end
+                    task.wait(0.5)
+                end
+
+                -- Step 6: Defeat Saber Expert
+                flyTo(Vector3.new(-1462, 44, 45) + Vector3.new(0, Config.FarmHeight, 0), "Saber: Saber Expert")
+                equipWeapon(Config.FarmWeapon)
+                local sw2 = os.clock() + 4
+                while activeFlag() and not findNearestEnemy("Saber Expert") and os.clock() < sw2 do task.wait(0.25) end
+                local dl2 = os.clock() + 60
+                while activeFlag() and os.clock() < dl2 do
+                    local boss = findNearestEnemy("Saber Expert")
+                    if not boss then break end
+                    if tweenTo(CFrame.new(boss.HumanoidRootPart.Position + Vector3.new(0, Config.FarmHeight, 0))) then
+                        attackTarget(boss)
+                    end
+                    task.wait(0.05)
+                end
+                stopTween()
+                notify("Saber Puzzle", "Finished Saber Puzzle routine!")
+            end
+
             local function runPuzzleRoutine(targetPZ)
                 if not targetPZ then return end
+                if targetPZ.Name == "Jungle 5-Button & Saber Puzzle" then
+                    runSaberPuzzle()
+                    return
+                end
                 if targetPZ.Region ~= detectedRegion then
                     statusText = string.format("Puzzle is in Sea %d!", targetPZ.Region)
                     return
