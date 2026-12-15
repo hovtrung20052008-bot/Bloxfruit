@@ -684,6 +684,42 @@ local function bringMobs(mobName, anchorPos)
     end
 end
 
+local BOSS_QUESTS = {
+    -- Sea 1
+    ["The Gorilla King"]     = {Region = 1, Min = 20,   Quest = "JungleQuest",         Level = 3, NPC = Vector3.new(-1601, 37, 153)},
+    ["Bobby"]                = {Region = 1, Min = 55,   Quest = "BuggyQuest1",         Level = 3, NPC = Vector3.new(-1140, 5, 3829)},
+    ["Yeti"]                 = {Region = 1, Min = 105,  Quest = "SnowQuest",           Level = 3, NPC = Vector3.new(1386, 87, -1298)},
+    ["Vice Admiral"]         = {Region = 1, Min = 130,  Quest = "MarineQuest2",        Level = 2, NPC = Vector3.new(-5035, 29, 4324)},
+    ["Warden"]               = {Region = 1, Min = 220,  Quest = "ImpelQuest",          Level = 1, NPC = Vector3.new(5191, 4, 692)},
+    ["Chief Warden"]         = {Region = 1, Min = 230,  Quest = "ImpelQuest",          Level = 2, NPC = Vector3.new(5191, 4, 692)},
+    ["Swan"]                 = {Region = 1, Min = 240,  Quest = "ImpelQuest",          Level = 3, NPC = Vector3.new(5191, 4, 692)},
+    ["Magma Admiral"]        = {Region = 1, Min = 350,  Quest = "MagmaQuest",          Level = 3, NPC = Vector3.new(-5316, 12, 8517)},
+    ["Fishman Lord"]         = {Region = 1, Min = 425,  Quest = "FishmanQuest",        Level = 3, NPC = Vector3.new(61123, 19, 1569)},
+    ["Wysper"]               = {Region = 1, Min = 500,  Quest = "SkyExp1Quest",        Level = 3, NPC = Vector3.new(-7861, 5545, -380)},
+    ["Thunder God"]          = {Region = 1, Min = 575,  Quest = "SkyExp2Quest",        Level = 3, NPC = Vector3.new(-7903, 5636, -1412)},
+    ["Cyborg"]               = {Region = 1, Min = 675,  Quest = "FountainQuest",       Level = 3, NPC = Vector3.new(5255, 39, 4050)},
+    -- Sea 2
+    ["Diamond"]              = {Region = 2, Min = 750,  Quest = "Area1Quest",          Level = 3, NPC = Vector3.new(-427, 73, 1835)},
+    ["Jeremy"]               = {Region = 2, Min = 850,  Quest = "Area2Quest",          Level = 3, NPC = Vector3.new(635, 73, 917)},
+    ["Fajita"]               = {Region = 2, Min = 925,  Quest = "MarineQuest3",        Level = 3, NPC = Vector3.new(-2440, 73, -3217)},
+    ["Smoke Admiral"]        = {Region = 2, Min = 1150, Quest = "IceSideQuest",        Level = 3, NPC = Vector3.new(-6061, 15, -4902)},
+    ["Awakened Ice Admiral"] = {Region = 2, Min = 1400, Quest = "FrostQuest",          Level = 3, NPC = Vector3.new(5668, 28, -6484)},
+    ["Tide Keeper"]          = {Region = 2, Min = 1475, Quest = "ForgottenQuest",      Level = 3, NPC = Vector3.new(-3054, 236, -10147)},
+    -- Sea 3
+    ["Stone"]                = {Region = 3, Min = 1550, Quest = "PiratePortQuest",     Level = 3, NPC = Vector3.new(-290, 44, 5580)},
+    ["Island Empress"]       = {Region = 3, Min = 1675, Quest = "AmazonQuest2",        Level = 3, NPC = Vector3.new(5446, 602, 751)},
+    ["Kilo Admiral"]         = {Region = 3, Min = 1750, Quest = "MarineTreeIsland",    Level = 3, NPC = Vector3.new(2180, 29, -6737)},
+    ["Captain Elephant"]     = {Region = 3, Min = 1875, Quest = "DeepForestIsland",    Level = 3, NPC = Vector3.new(-13232, 332, -7626)},
+    ["Beautiful Pirate"]     = {Region = 3, Min = 1950, Quest = "DeepForestIsland2",   Level = 3, NPC = Vector3.new(-12682, 332, -7202)},
+    ["Cake Queen"]           = {Region = 3, Min = 2175, Quest = "IceCreamIslandQuest", Level = 3, NPC = Vector3.new(-819, 65, -10965)},
+}
+
+local function findBossQuest(bossName)
+    if not bossName then return nil end
+    local clean = (bossName:gsub("%s*%[Lv%.%s*%d+%]%s*%[Boss%]", "")):gsub("^%s*(.-)%s*$", "%1")
+    return BOSS_QUESTS[clean] or BOSS_QUESTS[bossName]
+end
+
 local function findIslandBoss(nearPos)
     local enemies = workspace:FindFirstChild("Enemies")
     if not enemies then return nil end
@@ -1455,11 +1491,12 @@ local function evaluateShopStep(category, itemName, entry, goal)
         if entry.Sea == 2 and detectedRegion == 1 then
             if lv >= 700 then
                 return false, "Need Sea 2 (Doing Auto Second Sea)", function()
-                    setShopHelper(goal, "AutoFarmLevel", false)
+                    stopShopGoalHelpers(goal)
                     setShopHelper(goal, "AutoSecondSea", true)
                 end
             else
                 return false, string.format("Need Sea 2 / Lv.700 (Lv.%d/700)", lv), function()
+                    stopShopGoalHelpers(goal)
                     setShopHelper(goal, "AutoFarmLevel", true)
                 end
             end
@@ -1467,21 +1504,23 @@ local function evaluateShopStep(category, itemName, entry, goal)
             if detectedRegion == 1 then
                 if lv >= 700 then
                     return false, "Need Sea 3 (Unlocking Sea 2 first)", function()
-                        setShopHelper(goal, "AutoFarmLevel", false)
+                        stopShopGoalHelpers(goal)
                         setShopHelper(goal, "AutoSecondSea", true)
                     end
                 else
                     return false, string.format("Need Sea 3 / Lv.1500 (Lv.%d/1500)", lv), function()
+                        stopShopGoalHelpers(goal)
                         setShopHelper(goal, "AutoFarmLevel", true)
                     end
                 end
             elseif lv >= 1500 then
                 return false, "Need Sea 3 (Doing Auto Third Sea)", function()
-                    setShopHelper(goal, "AutoFarmLevel", false)
+                    stopShopGoalHelpers(goal)
                     setShopHelper(goal, "AutoThirdSea", true)
                 end
             else
                 return false, string.format("Need Sea 3 / Lv.1500 (Lv.%d/1500)", lv), function()
+                    stopShopGoalHelpers(goal)
                     setShopHelper(goal, "AutoFarmLevel", true)
                 end
             end
@@ -1491,6 +1530,7 @@ local function evaluateShopStep(category, itemName, entry, goal)
     -- 2. Check Level requirement
     if entry.MinLv and lv < entry.MinLv then
         return false, string.format("Need Lv.%d (Currently Lv.%d)", entry.MinLv, lv), function()
+            stopShopGoalHelpers(goal)
             setShopHelper(goal, "AutoFarmLevel", true)
         end
     end
@@ -1501,6 +1541,7 @@ local function evaluateShopStep(category, itemName, entry, goal)
         local killedShanks = okP and type(prog) == "table" and prog.KilledShanks == true
         if not killedShanks then
             return false, "Need Saber Expert Puzzle (Running Puzzle)", function()
+                stopShopGoalHelpers(goal)
                 Config.SelectedPuzzle = "Jungle 5-Button & Saber Puzzle"
                 setShopHelper(goal, "RunPuzzle", true)
             end
@@ -1703,11 +1744,14 @@ local function tryRemoteBuy(category, itemName)
 
     task.spawn(function()
         local missingAll = getMissingRequirementsList(category, itemName)
+        local missingHeader = ""
         if #missingAll > 0 then
             local missingStr = table.concat(missingAll, " | ")
+            missingHeader = "\n  Missing: " .. missingStr
             notify("Shop Missing Requirements", string.format("%s needs: %s", itemName, missingStr))
             shopGoalLbl.TextColor3 = Color3.fromRGB(255, 200, 110)
-            shopGoalLbl.Text = string.format("  Shop Goal: %s\n  Missing: %s", itemName, missingStr)
+            shopGoalLbl.Text = string.format("  Shop Goal: %s%s", itemName, missingHeader)
+            task.wait(0.8)
         end
 
         local lastDesc = ""
@@ -1733,8 +1777,10 @@ local function tryRemoteBuy(category, itemName)
 
             if stepDesc ~= lastDesc then
                 lastDesc = stepDesc
+                local curMissing = getMissingRequirementsList(category, itemName)
+                local mLine = (#curMissing > 0) and ("\n  Missing: " .. table.concat(curMissing, " | ")) or ""
                 shopGoalLbl.TextColor3 = Color3.fromRGB(255, 220, 140)
-                shopGoalLbl.Text = string.format("  Shop Goal: %s\n  Working: %s", itemName, stepDesc)
+                shopGoalLbl.Text = string.format("  Shop Goal: %s%s\n  Task: %s", itemName, mLine, stepDesc)
             end
             if stepAction then
                 stepAction()
@@ -2635,6 +2681,51 @@ task.spawn(function()
                     end
                 end
                 if bestQ then
+                    local liveSpawn = getLiveSpawnPos(bestQ.Mob, bestQ.Spawn)
+
+                    -- Check if the island boss is spawned first; if enough level, accept Boss Quest before killing it
+                    if Config.AutoBossFirst then
+                        local boss = findIslandBoss(liveSpawn)
+                        if boss and boss:FindFirstChild("HumanoidRootPart") then
+                            if Config.AutoQuest then
+                                local bq = findBossQuest(boss.Name)
+                                if bq and lvl >= bq.Min then
+                                    local bKey = bq.Quest .. "_" .. tostring(bq.Level)
+                                    local vis = isQuestWindowVisible()
+                                    if not vis or acceptedQuestKey ~= bKey then
+                                        if vis then
+                                            pcall(function() CommF_:InvokeServer("AbandonQuest") end)
+                                            acceptedQuestKey = nil
+                                            task.wait(0.2)
+                                        end
+                                        local _, hrp = getChar()
+                                        if enterPortalIfNeeded(bq.NPC) then return end
+                                        if hrp and (hrp.Position - bq.NPC).Magnitude > 14 then
+                                            statusText = string.format("Boss Quest NPC: %s (%dm)", boss.Name, math.floor((hrp.Position - bq.NPC).Magnitude))
+                                            tweenTo(CFrame.new(bq.NPC + Vector3.new(0, 4, 0)))
+                                            return
+                                        end
+                                        stopTween()
+                                        local okQ = pcall(function() return CommF_:InvokeServer("StartQuest", bq.Quest, bq.Level) end)
+                                        if okQ then acceptedQuestKey = bKey end
+                                        task.wait(0.25)
+                                    end
+                                end
+                            end
+                            local bHrp = boss.HumanoidRootPart
+                            if enterPortalIfNeeded(bHrp.Position) then return end
+                            local bHover = bHrp.Position + Vector3.new(0, Config.FarmHeight, 0)
+                            local atBoss = tweenTo(CFrame.new(bHover))
+                            if atBoss then
+                                statusText = "Island Boss: " .. boss.Name
+                                attackTarget(boss)
+                            else
+                                statusText = "Moving to Boss: " .. boss.Name
+                            end
+                            return
+                        end
+                    end
+
                     if Config.AutoQuest then
                         local qKey = bestQ.Quest .. "_" .. tostring(bestQ.Level)
                         local vis = isQuestWindowVisible()
@@ -2657,25 +2748,7 @@ task.spawn(function()
                             task.wait(0.25)
                         end
                     end
-                    local liveSpawn = getLiveSpawnPos(bestQ.Mob, bestQ.Spawn)
                     if enterPortalIfNeeded(liveSpawn) then return end
-
-                    -- Beat the island/map boss first if spawned; otherwise farm normally until it spawns
-                    if Config.AutoBossFirst then
-                        local boss = findIslandBoss(liveSpawn)
-                        if boss and boss:FindFirstChild("HumanoidRootPart") then
-                            local bHrp = boss.HumanoidRootPart
-                            local bHover = bHrp.Position + Vector3.new(0, Config.FarmHeight, 0)
-                            local atBoss = tweenTo(CFrame.new(bHover))
-                            if atBoss then
-                                statusText = "Island Boss: " .. boss.Name
-                                attackTarget(boss)
-                            else
-                                statusText = "Moving to Boss: " .. boss.Name
-                            end
-                            return
-                        end
-                    end
 
                     local e = findNearestEnemy(bestQ.Mob)
                     local surfaceFinish = e and shouldUseFruitFinish(e)
