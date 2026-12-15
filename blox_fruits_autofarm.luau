@@ -78,7 +78,7 @@ local Config = {
     LegacyRoutine     = "Bartilo", -- "Bartilo" | "Rip Indra" | "Factory" | "Shanks" | "Cake Prince" | "Auto Law" | "Phoenix"
     RunLegacyRoutine  = false,
     TweenSpeed        = 280,
-    FarmHeight        = 15,
+    FarmHeight        = 12,
     FruitFinishHPPercent = 20,
     SkillReachAssist  = true,
     AutoCamAim        = false,
@@ -559,10 +559,7 @@ local function attackTarget(mob)
             pcall(function()
                 RegisterAttack:FireServer(0)
                 RegisterHit:FireServer(hits[1][2], hits)
-                RegisterAttack:FireServer(0)
-                RegisterHit:FireServer(hits[1][2], hits)
             end)
-            return
         end
     end
     if tool and os.clock() - lastToolActivate >= 0.15 then
@@ -1690,8 +1687,7 @@ task.spawn(function()
                     local e = findNearestEnemy(bestQ.Mob)
                     local surfaceFinish = e and shouldUseFruitFinish(e)
                     local safeGround = getSafeGroundPos(liveSpawn)
-                    local rawHover = surfaceFinish and getSafeSidePos(safeGround) or (safeGround + Vector3.new(0, Config.FarmHeight, 0))
-                    local hoverPos = ensureClearHoverPos(rawHover)
+                    local hoverPos = surfaceFinish and getSafeSidePos(safeGround) or Vector3.new(safeGround.X, safeGround.Y - 3.2 + Config.FarmHeight, safeGround.Z)
                     local atSpot = tweenTo(CFrame.new(hoverPos))
                     if atSpot then
                         bringMobs(bestQ.Mob, safeGround)
@@ -1711,11 +1707,7 @@ task.spawn(function()
             warn("[AutoFarm]", errLoop)
             statusText = "Err: " .. tostring(errLoop)
         end
-        if worked and Config.FastAttack then
-            RunService.Heartbeat:Wait()
-        else
-            task.wait(worked and 0.12 or 0.25)
-        end
+        task.wait(worked and (Config.FastAttack and 0.04 or 0.14) or 0.25)
     end
 end)
 
