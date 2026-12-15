@@ -222,6 +222,28 @@ local function getLiveSpawnPos(mobName, fallbackPos)
 end
 
 local tweenTo, stopTween
+local function warpThroughPortal(pPos, portalPart, label)
+    local _, hrp = getChar()
+    if not hrp then return false end
+    statusText = label
+    if (hrp.Position - pPos).Magnitude > 25 then
+        tweenTo(CFrame.new(pPos))
+    else
+        stopTween()
+        hrp.Anchored = false
+        hrp.CFrame = CFrame.new(pPos)
+        if portalPart and portalPart:IsA("BasePart") and firetouchinterest then
+            pcall(function()
+                firetouchinterest(hrp, portalPart, 0)
+                task.wait(0.05)
+                firetouchinterest(hrp, portalPart, 1)
+            end)
+        end
+        task.wait(0.4)
+    end
+    return true
+end
+
 local function enterPortalIfNeeded(targetPos)
     if detectedRegion ~= 1 then return false end
     local _, hrp = getChar()
@@ -230,25 +252,19 @@ local function enterPortalIfNeeded(targetPos)
     if targetPos.Y > 4000 and hrp.Position.Y < 4000 then
         local skyEnt = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Sky") and workspace.Map.Sky:FindFirstChild("Entrance")
         local pPos = (skyEnt and skyEnt:IsA("BasePart") and skyEnt.Position) or Vector3.new(-4208, 1090, -373)
-        statusText = "Entering Sky Portal..."
-        tweenTo(CFrame.new(pPos))
-        return true
+        return warpThroughPortal(pPos, skyEnt, "Entering Sky Portal...")
     end
     -- Underwater City entrance (Whirlpool)
     if targetPos.X > 50000 and hrp.Position.X < 50000 then
         local tpEnt = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("TeleportSpawn") and workspace.Map.TeleportSpawn:FindFirstChild("Entrance")
         local pPos = (tpEnt and tpEnt:IsA("BasePart") and tpEnt.Position) or Vector3.new(4050, -2, -1814)
-        statusText = "Entering Underwater Portal..."
-        tweenTo(CFrame.new(pPos))
-        return true
+        return warpThroughPortal(pPos, tpEnt, "Entering Underwater Portal...")
     end
     -- Exit Underwater City
     if hrp.Position.X > 50000 and targetPos.X < 50000 then
         local tpExit = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("TeleportSpawn") and workspace.Map.TeleportSpawn:FindFirstChild("EntrancePoint")
         local pPos = (tpExit and tpExit:IsA("BasePart") and tpExit.Position) or Vector3.new(61164, 12, 1820)
-        statusText = "Exiting Underwater Portal..."
-        tweenTo(CFrame.new(pPos))
-        return true
+        return warpThroughPortal(pPos, tpExit, "Exiting Underwater Portal...")
     end
     return false
 end
