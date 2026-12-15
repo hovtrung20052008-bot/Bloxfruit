@@ -84,7 +84,9 @@ local Config = {
     LegacyRoutine     = "Bartilo", -- "Bartilo" | "Rip Indra" | "Factory" | "Shanks" | "Cake Prince" | "Auto Law" | "Phoenix"
     RunLegacyRoutine  = false,
     TweenSpeed        = 200,
-    FarmHeight        = 15,
+    FarmHeight        = 24,
+    AutoDodge         = true,
+    DodgeRadius       = 12,
     FruitFinishHPPercent = 20,
     SkillReachAssist  = true,
     AutoCamAim        = false,
@@ -1135,6 +1137,7 @@ addSlider(tabMain, "Farm Height (Studs)", 5, 60, "FarmHeight")
 addSlider(tabMain, "Flight Speed (Anti-Rubberband)", 100, 250, "TweenSpeed")
 addSlider(tabMain, "Fruit Finish HP % (Non-Melee)", 5, 60, "FruitFinishHPPercent")
 addToggle(tabMain, "Skill Reach Assist (Lift Mobs + Aim)", "SkillReachAssist")
+addToggle(tabMain, "Auto Dodge Skills (Safe Orbit)", "AutoDodge")
 addToggle(tabMain, "View Cam Lock While Farming", "AutoCamAim")
 addToggle(tabMain, "Auto Farm Level (Lv.1 -> Max)", "AutoFarmLevel")
 addToggle(tabMain, "Kill Island Boss First (When Spawned)", "AutoBossFirst")
@@ -1979,10 +1982,15 @@ task.spawn(function()
 
                     local e = findNearestEnemy(bestQ.Mob)
                     local surfaceFinish = e and shouldUseFruitFinish(e)
-                    local hoverPos = liveSpawn + Vector3.new(0, Config.FarmHeight, 0)
+                    local dodgeOff = Vector3.zero
+                    if Config.AutoDodge and e then
+                        local ang = os.clock() * 2.4
+                        dodgeOff = Vector3.new(math.cos(ang) * Config.DodgeRadius, 0, math.sin(ang) * Config.DodgeRadius)
+                    end
+                    local hoverPos = liveSpawn + Vector3.new(0, Config.FarmHeight, 0) + dodgeOff
                     local atSpot = tweenTo(CFrame.new(hoverPos))
                     if atSpot then
-                        local pullPos = (surfaceFinish and Config.SkillReachAssist) and (hoverPos - Vector3.new(0, 6, 0)) or liveSpawn
+                        local pullPos = (surfaceFinish and Config.SkillReachAssist) and Vector3.new(liveSpawn.X, hoverPos.Y - 10, liveSpawn.Z) or liveSpawn
                         bringMobs(bestQ.Mob, pullPos)
                         if e then
                             waitingSince = nil
