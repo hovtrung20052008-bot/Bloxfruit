@@ -12,6 +12,7 @@ local TeleportService = game:GetService("TeleportService")
 local VirtualInputManager = game:GetService("VirtualInputManager")
 local VirtualUser = game:GetService("VirtualUser")
 local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 
 local LocalPlayer = Players.LocalPlayer
@@ -451,8 +452,7 @@ local function isSkillUnlockedAndReady(fruitTool, key)
 end
 
 local lastFruitSkill = 0
-local activeAimTargetPos = nil
-local function useFruitSkills(targetPos, fruitTool)
+local function useFruitSkills(targetPos, fruitTool, targetPart)
     local cam = workspace.CurrentCamera
     if Config.AutoCamAim and targetPos and cam then
         local _, hrp = getChar()
@@ -465,13 +465,17 @@ local function useFruitSkills(targetPos, fruitTool)
     for _, key in ipairs(FRUIT_KEYS) do
         if isSkillUnlockedAndReady(fruitTool, key) then
             lastFruitSkill = os.clock()
-            activeAimTargetPos = targetPos
+            getgenv()._BloxAimTargetPos = targetPos
+            getgenv()._BloxAimTargetPart = targetPart
             if targetPos and cam then
                 local sp, onScreen = cam:WorldToViewportPoint(targetPos)
                 if onScreen then
-                    pcall(function() VirtualInputManager:SendMouseMoveEvent(sp.X, sp.Y, game) end)
+                    local inset = GuiService:GetGuiInset()
+                    local mx = math.clamp(sp.X + inset.X, 0, cam.ViewportSize.X)
+                    local my = math.clamp(sp.Y + inset.Y, 0, cam.ViewportSize.Y)
+                    pcall(function() VirtualInputManager:SendMouseMoveEvent(mx, my, game) end)
                     if type(mousemoveabs) == "function" then
-                        pcall(mousemoveabs, sp.X, sp.Y)
+                        pcall(mousemoveabs, mx, my)
                     end
                 end
             end
@@ -485,9 +489,10 @@ local function useFruitSkills(targetPos, fruitTool)
                 task.wait(0.08)
                 VirtualInputManager:SendKeyEvent(false, kc, false, game)
             end)
-            task.delay(0.25, function()
-                if activeAimTargetPos == targetPos then
-                    activeAimTargetPos = nil
+            task.delay(0.35, function()
+                if getgenv()._BloxAimTargetPos == targetPos then
+                    getgenv()._BloxAimTargetPos = nil
+                    getgenv()._BloxAimTargetPart = nil
                 end
             end)
             return
@@ -565,7 +570,7 @@ local function attackTarget(mob)
     end
 
     if useFruitFinish then
-        useFruitSkills(mHrp.Position, tool)
+        useFruitSkills(mHrp.Position, tool, mHrp)
         if tool then pcall(function() tool:Activate() end) end
         return
     end
@@ -2271,7 +2276,7 @@ task.spawn(function()
     end
 end)
 
--- Remote Spy + Mouse.Hit Aim Hook for Fruit Skills
+-- Remote Spy Hook (only logs when Config.RemoteSpy == true)
 if type(hookmetamethod) == "function" and type(getnamecallmethod) == "function" and not getgenv()._BloxRemoteSpyHooked then
     getgenv()._BloxRemoteSpyHooked = true
     local oldNamecall
@@ -2287,12 +2292,21 @@ if type(hookmetamethod) == "function" and type(getnamecallmethod) == "function" 
         end
         return oldNamecall(self, ...)
     end)
+end
 
+-- Separate Mouse.Hit / Mouse.Target Hook for Fruit Skill Aiming
+if type(hookmetamethod) == "function" and not getgenv()._BloxMouseHooked then
+    getgenv()._BloxMouseHooked = true
     local mouse = LocalPlayer:GetMouse()
     local oldIndex
     oldIndex = hookmetamethod(game, "__index", function(self, key)
-        if activeAimTargetPos and self == mouse and (key == "Hit" or key == "hit") then
-            return CFrame.new(activeAimTargetPos)
+        local aimPos = getgenv()._BloxAimTargetPos
+        if aimPos and self == mouse then
+            if key == "Hit" or key == "hit" then
+                return CFrame.new(aimPos)
+            elseif (key == "Target" or key == "target") and getgenv()._BloxAimTargetPart then
+                return getgenv()._BloxAimTargetPart
+            end
         end
         return oldIndex(self, key)
     end)
