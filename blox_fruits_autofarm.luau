@@ -2869,56 +2869,31 @@ task.spawn(function()
                     end
                     if #unlocked == 0 then return nil end
                     table.sort(unlocked, function(a, b) return a.Min > b.Min end)
-                    if not Config.AutoBestExpQuest then return unlocked[1] end
+                    local topQ = unlocked[1]
+                    if not Config.AutoBestExpQuest then return topQ end
 
-                    -- If a normal quest is already active and we haven't unlocked a newer quest above it, finish it first
+                    -- If a quest on the current island is already active, finish it before switching
                     if isQuestWindowVisible() and acceptedQuestKey then
                         for _, q in ipairs(unlocked) do
                             local qKey = q.Quest .. "_" .. tostring(q.Level)
-                            if qKey == acceptedQuestKey and q.Min >= unlocked[1].Min - 30 then
+                            if qKey == acceptedQuestKey and q.Quest == topQ.Quest then
                                 return q
                             end
                         end
                     end
 
-                    local enemies = workspace:FindFirstChild("Enemies")
-                    local bestQ, bestRate = unlocked[1], -1
-                    local limit = math.min(#unlocked, 4)
-                    for i = 1, limit do
-                        local q = unlocked[i]
-                        local qKey = q.Quest .. "_" .. tostring(q.Level)
-                        -- Estimated EXP per quest completion (scales exponentially with quest level in Blox Fruits)
-                        local estExp = 350 * (1.0055 ^ math.min(q.Min, 2550)) + (q.Min * 180)
-                        local travelTime = ((q.NPC - q.Spawn).Magnitude * 1.4) / math.max(80, Config.TweenSpeed)
-                        local aliveCount, totalHP = 0, 0
-                        if enemies then
-                            for _, e in ipairs(enemies:GetChildren()) do
-                                if e.Name == q.Mob then
-                                    local eHum = e:FindFirstChildOfClass("Humanoid")
-                                    if eHum and eHum.Health > 0 then
-                                        aliveCount = aliveCount + 1
-                                        totalHP = totalHP + eHum.MaxHealth
-                                    end
-                                end
+                    -- Compare only quests on the same island/NPC (q.Quest == topQ.Quest) using measured completion times
+                    local bestQ, bestRate = topQ, -1
+                    for _, q in ipairs(unlocked) do
+                        if q.Quest == topQ.Quest then
+                            local qKey = q.Quest .. "_" .. tostring(q.Level)
+                            local estExp = 350 * (1.0055 ^ math.min(q.Min, 2550)) + (q.Min * 180)
+                            local perf = questPerf[qKey]
+                            local rate = (perf and perf.runs >= 1 and perf.avgTime > 0) and (estExp / perf.avgTime) or (estExp / 30)
+                            if rate > bestRate then
+                                bestRate = rate
+                                bestQ = q
                             end
-                        end
-                        local avgHP = aliveCount > 0 and (totalHP / aliveCount) or (80 + q.Min * 25)
-                        local estDps = math.max(40, curLv * 14)
-                        local killCount = 8
-                        local aoeFactor = Config.BringMobs and 0.45 or 1.0
-                        local estTime = math.max(4, travelTime + ((killCount * avgHP * aoeFactor) / estDps))
-                        local rate = estExp / estTime
-
-                        -- Blend with measured live quest completion time if available
-                        local perf = questPerf[qKey]
-                        if perf and perf.runs >= 1 and perf.avgTime > 0 then
-                            local measuredRate = estExp / perf.avgTime
-                            rate = (rate * 0.35) + (measuredRate * 0.65)
-                        end
-
-                        if rate > bestRate then
-                            bestRate = rate
-                            bestQ = q
                         end
                     end
                     return bestQ
