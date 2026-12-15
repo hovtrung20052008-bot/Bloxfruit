@@ -119,6 +119,7 @@ local Config = {
 
     -- Economy / Items
     FruitSniper       = false,
+    AutoTreasureFruit = false,
     SniperTargetFruit = "Dough",
     AutoEatFruit      = false,
     AutoStoreFruit    = false,
@@ -2223,6 +2224,7 @@ addToggle(tabPvP, "Attack Through Walls (Super Hitbox)", "AttackThroughWalls")
 -- 4. ECONOMY / ITEMS
 addSection(tabEcon, "Fruit Dealer, Inventory & Purchases")
 addToggle(tabEcon, "Fruit Sniper (Dealer Stock Watcher)", "FruitSniper")
+addToggle(tabEcon, "Treasure & Fruit Hunter (Gold Chests + Fruits + Hop)", "AutoTreasureFruit")
 addDropdown(tabEcon, "Target Fruit", {"Dough", "Kitsune", "Dragon", "Leopard", "Venom", "Spirit", "Buddha", "Magma", "Light"}, "SniperTargetFruit")
 addToggle(tabEcon, "Auto Eat Fruit", "AutoEatFruit")
 addToggle(tabEcon, "Auto Store Fruit (Inventory)", "AutoStoreFruit")
@@ -3177,6 +3179,120 @@ task.spawn(function()
                     statusText = string.format("Boss Farm: None left, hopping in %ds...", remHop)
                     if (os.clock() - bossHopWaitingSince) >= 4 then
                         bossHopWaitingSince = nil
+                        serverHop(Config.MinServerPlayers)
+                    end
+                end
+                return
+            end
+
+            if Config.AutoTreasureFruit and not snipingMapFruit and not isShopping then
+                worked = true
+                local _, hrp = getChar()
+                if not hrp then return end
+
+                -- 1) Priority: real physical fruits on the map
+                local foundFruitObj, foundHandle = nil, nil
+                for _, obj in ipairs(workspace:GetChildren()) do
+                    if obj:IsA("Tool") or obj:IsA("Model") then
+                        local handle = obj:FindFirstChild("Handle")
+                        local hasFruitTag = string.find(obj.Name, "Fruit", 1, true) ~= nil or obj:FindFirstChild("Fruit") ~= nil or obj:FindFirstChild("EatRemote") ~= nil
+                        if handle and handle:IsA("BasePart") and hasFruitTag then
+                            local hasTouch = handle:FindFirstChildOfClass("TouchTransmitter") ~= nil
+                            if obj:IsA("Tool") or hasTouch or not handle.Anchored then
+                                foundFruitObj, foundHandle = obj, handle
+                                break
+                            end
+                        end
+                    end
+                end
+                if foundFruitObj and foundHandle then
+                    treasureHopWaitSince = nil
+                    if enterPortalIfNeeded(foundHandle.Position) then statusText = "Entering Portal..."; return end
+                    local dist = (hrp.Position - foundHandle.Position).Magnitude
+                    if dist > 20 then
+                        statusText = string.format("Fruit Hunter: %s (%dm)", foundFruitObj.Name, math.floor(dist))
+                        tweenTo(foundHandle.CFrame)
+                    else
+                        stopTween()
+                        hrp.Anchored = false
+                        hrp.CFrame = foundHandle.CFrame
+                        if firetouchinterest then
+                            pcall(function()
+                                firetouchinterest(hrp, foundHandle, 0)
+                                task.wait(0.05)
+                                firetouchinterest(hrp, foundHandle, 1)
+                            end)
+                        end
+                        local pp = foundFruitObj:FindFirstChildOfClass("ProximityPrompt", true)
+                        if pp and type(fireproximityprompt) == "function" then pcall(fireproximityprompt, pp) end
+                        task.wait(0.25)
+                        notify("Treasure & Fruit", "Collected " .. foundFruitObj.Name .. "!")
+                    end
+                    return
+                end
+
+                -- 2) Next: Gold/Diamond/Silver Treasure Chests (prioritize Chest2 Gold & Chest3 Diamond)
+                visitedChests = visitedChests or {}
+                local bestChestPart, bestScore, bestChestName = nil, -1, nil
+                local nowT = os.clock()
+                local function considerChest(obj)
+                    local n = obj.Name
+                    if not (string.find(n, "Chest", 1, true)) then return end
+                    if visitedChests[obj] and (nowT - visitedChests[obj]) < 25 then return end
+                    local part = obj:IsA("BasePart") and obj or (obj:IsA("Model") and (obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart")))
+                    if not part then return end
+                    local hasTouch = part:FindFirstChildOfClass("TouchTransmitter") ~= nil or obj:FindFirstChildWhichIsA("TouchTransmitter", true) ~= nil
+                    if not hasTouch and obj.Parent ~= workspace:FindFirstChild("ChestModels") then return end
+                    local tierBonus = (string.find(n, "Chest3", 1, true) and 30000) or (string.find(n, "Chest2", 1, true) and 20000) or 0
+                    local dist = (hrp.Position - part.Position).Magnitude
+                    local score = tierBonus - dist
+                    if score > bestScore then
+                        bestScore = score
+                        bestChestPart = part
+                        bestChestName = n
+                    end
+                end
+                local cm = workspace:FindFirstChild("ChestModels")
+                if cm then
+                    for _, c in ipairs(cm:GetChildren()) do considerChest(c) end
+                end
+                local mapFolder = workspace:FindFirstChild("Map")
+                if not bestChestPart and mapFolder then
+                    for _, d in ipairs(mapFolder:GetDescendants()) do
+                        if d:IsA("TouchTransmitter") and d.Parent and d.Parent:IsA("BasePart") and string.find(d.Parent.Name, "Chest", 1, true) then
+                            considerChest(d.Parent)
+                        end
+                    end
+                end
+
+                if bestChestPart then
+                    treasureHopWaitSince = nil
+                    if enterPortalIfNeeded(bestChestPart.Position) then statusText = "Entering Portal..."; return end
+                    local dist = (hrp.Position - bestChestPart.Position).Magnitude
+                    if dist > 16 then
+                        statusText = string.format("Treasure (%s): %dm", bestChestName or "Chest", math.floor(dist))
+                        tweenTo(CFrame.new(bestChestPart.Position + Vector3.new(0, 3, 0)))
+                    else
+                        stopTween()
+                        hrp.Anchored = false
+                        hrp.CFrame = bestChestPart.CFrame
+                        if firetouchinterest then
+                            pcall(function()
+                                firetouchinterest(hrp, bestChestPart, 0)
+                                task.wait(0.05)
+                                firetouchinterest(hrp, bestChestPart, 1)
+                            end)
+                        end
+                        visitedChests[bestChestPart] = os.clock()
+                        if bestChestPart.Parent then visitedChests[bestChestPart.Parent] = os.clock() end
+                        task.wait(0.15)
+                    end
+                else
+                    treasureHopWaitSince = treasureHopWaitSince or os.clock()
+                    local remHop = math.max(0, math.ceil(4 - (os.clock() - treasureHopWaitSince)))
+                    statusText = string.format("Treasure/Fruit: None left, hopping in %ds...", remHop)
+                    if (os.clock() - treasureHopWaitSince) >= 4 then
+                        treasureHopWaitSince = nil
                         serverHop(Config.MinServerPlayers)
                     end
                 end
