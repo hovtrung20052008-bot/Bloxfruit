@@ -304,6 +304,7 @@ local function setFlightState(flying)
     end
 end
 
+local ensureClearHoverPos
 stopTween = function()
     if activeTween then
         pcall(function() activeTween:Cancel() end)
@@ -314,6 +315,12 @@ stopTween = function()
     local _, hrp = getChar()
     if hrp then
         hrp.Anchored = false
+        if ensureClearHoverPos then
+            local clearPos = ensureClearHoverPos(hrp.Position)
+            if (clearPos - hrp.Position).Magnitude > 0.5 then
+                hrp.CFrame = CFrame.new(clearPos)
+            end
+        end
         hrp.AssemblyLinearVelocity = Vector3.zero
         hrp.AssemblyAngularVelocity = Vector3.zero
     end
@@ -621,7 +628,7 @@ local function getSafeGroundPos(basePos)
     return out
 end
 
-local function ensureClearHoverPos(pos)
+ensureClearHoverPos = function(pos)
     local params = OverlapParams.new()
     params.FilterType = Enum.RaycastFilterType.Exclude
     local ignore = {}
@@ -629,8 +636,8 @@ local function ensureClearHoverPos(pos)
     if workspace:FindFirstChild("Enemies") then table.insert(ignore, workspace.Enemies) end
     params.FilterDescendantsInstances = ignore
     local checkPos = pos
-    for _ = 1, 2 do
-        local hits = workspace:GetPartBoundsInRadius(checkPos, 1.5, params)
+    for _ = 1, 10 do
+        local hits = workspace:GetPartBoundsInRadius(checkPos, 2.2, params)
         local blocked = false
         for _, p in ipairs(hits) do
             if p.CanCollide then blocked = true break end
@@ -638,7 +645,7 @@ local function ensureClearHoverPos(pos)
         if not blocked then return checkPos end
         checkPos = checkPos + Vector3.new(0, 4, 0)
     end
-    return pos
+    return checkPos
 end
 
 local function getSafeSidePos(centerPos)
@@ -667,14 +674,17 @@ local function bringMobs(mobName, anchorPos)
     if not Config.BringMobs then return end
     local enemies = workspace:FindFirstChild("Enemies")
     if not enemies then return end
+    local safeAnchor = ensureClearHoverPos(anchorPos)
     if sethiddenproperty then pcall(sethiddenproperty, LocalPlayer, "SimulationRadius", math.huge) end
     for _, e in ipairs(enemies:GetChildren()) do
         if not mobName or e.Name == mobName then
             local eHrp = e:FindFirstChild("HumanoidRootPart")
             local eHum = e:FindFirstChildOfClass("Humanoid")
-            if eHrp and eHum and eHum.Health > 0 and (eHrp.Position - anchorPos).Magnitude <= Config.BringRange then
-                eHrp.CanCollide = false
-                eHrp.CFrame = CFrame.new(anchorPos)
+            if eHrp and eHum and eHum.Health > 0 and (eHrp.Position - safeAnchor).Magnitude <= Config.BringRange then
+                for _, bp in ipairs(e:GetDescendants()) do
+                    if bp:IsA("BasePart") then bp.CanCollide = false end
+                end
+                eHrp.CFrame = CFrame.new(safeAnchor)
                 eHrp.AssemblyLinearVelocity = Vector3.zero
                 eHrp.AssemblyAngularVelocity = Vector3.zero
                 eHum.WalkSpeed = 0
@@ -2718,7 +2728,7 @@ task.spawn(function()
                             end
                             local bHrp = boss.HumanoidRootPart
                             if enterPortalIfNeeded(bHrp.Position) then return end
-                            local bHover = bHrp.Position + Vector3.new(0, Config.FarmHeight, 0)
+                            local bHover = ensureClearHoverPos(bHrp.Position + Vector3.new(0, Config.FarmHeight, 0))
                             local atBoss = tweenTo(CFrame.new(bHover))
                             if atBoss then
                                 statusText = "Island Boss: " .. boss.Name
@@ -2769,10 +2779,11 @@ task.spawn(function()
                             dodgeOff = Vector3.new(0, 28, 0)
                         end
                     end
-                    local hoverPos = liveSpawn + Vector3.new(0, Config.FarmHeight, 0) + dodgeOff
+                    local safeMobPos = getSafeGroundPos(liveSpawn)
+                    local hoverPos = ensureClearHoverPos(safeMobPos + Vector3.new(0, Config.FarmHeight, 0) + dodgeOff)
                     local atSpot = tweenTo(CFrame.new(hoverPos))
                     if atSpot then
-                        local pullPos = (surfaceFinish and Config.SkillReachAssist) and Vector3.new(liveSpawn.X, hoverPos.Y - 10, liveSpawn.Z) or liveSpawn
+                        local pullPos = (surfaceFinish and Config.SkillReachAssist) and ensureClearHoverPos(Vector3.new(safeMobPos.X, hoverPos.Y - 10, safeMobPos.Z)) or safeMobPos
                         bringMobs(bestQ.Mob, pullPos)
                         if e then
                             waitingSince = nil
