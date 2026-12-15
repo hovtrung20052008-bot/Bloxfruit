@@ -2774,7 +2774,8 @@ task.spawn(function()
                                 if bq and lvl >= bq.Min then
                                     local bKey = bq.Quest .. "_" .. tostring(bq.Level)
                                     local vis = isQuestWindowVisible()
-                                    if not vis or acceptedQuestKey ~= bKey then
+                                    local recentlyTried = (lastBossQuestTryKey == bKey and (os.clock() - (lastBossQuestTryAt or 0)) < 6)
+                                    if (not vis or acceptedQuestKey ~= bKey) and not recentlyTried then
                                         if vis then
                                             pcall(function() CommF_:InvokeServer("AbandonQuest") end)
                                             acceptedQuestKey = nil
@@ -2788,8 +2789,10 @@ task.spawn(function()
                                             return
                                         end
                                         stopTween()
-                                        local okQ = pcall(function() return CommF_:InvokeServer("StartQuest", bq.Quest, bq.Level) end)
-                                        if okQ then acceptedQuestKey = bKey end
+                                        lastBossQuestTryKey = bKey
+                                        lastBossQuestTryAt = os.clock()
+                                        local okQ, resQ = pcall(function() return CommF_:InvokeServer("StartQuest", bq.Quest, bq.Level) end)
+                                        if okQ and resQ ~= false then acceptedQuestKey = bKey end
                                         task.wait(0.25)
                                     end
                                 end
@@ -2811,7 +2814,8 @@ task.spawn(function()
                     if Config.AutoQuest then
                         local qKey = bestQ.Quest .. "_" .. tostring(bestQ.Level)
                         local vis = isQuestWindowVisible()
-                        if not vis or acceptedQuestKey ~= qKey then
+                        local recentlyTried = (lastNormalQuestTryKey == qKey and (os.clock() - (lastNormalQuestTryAt or 0)) < 6)
+                        if (not vis or acceptedQuestKey ~= qKey) and not recentlyTried then
                             if vis then
                                 pcall(function() CommF_:InvokeServer("AbandonQuest") end)
                                 acceptedQuestKey = nil
@@ -2825,8 +2829,10 @@ task.spawn(function()
                                 return
                             end
                             stopTween()
-                            local okQ = pcall(function() return CommF_:InvokeServer("StartQuest", bestQ.Quest, bestQ.Level) end)
-                            if okQ then acceptedQuestKey = qKey end
+                            lastNormalQuestTryKey = qKey
+                            lastNormalQuestTryAt = os.clock()
+                            local okQ, resQ = pcall(function() return CommF_:InvokeServer("StartQuest", bestQ.Quest, bestQ.Level) end)
+                            if okQ and resQ ~= false then acceptedQuestKey = qKey end
                             task.wait(0.25)
                         end
                     end
