@@ -2264,12 +2264,23 @@ task.spawn(function()
     end
 end)
 
--- Remote Spy Hook (only logs when Config.RemoteSpy == true)
-if type(hookmetamethod) == "function" and type(getnamecallmethod) == "function" and not getgenv()._BloxRemoteSpyHooked then
-    getgenv()._BloxRemoteSpyHooked = true
+-- Remote Spy + Silent GetMouseLocation Aim Hook
+if type(hookmetamethod) == "function" and type(getnamecallmethod) == "function" and not getgenv()._BloxNamecallHooked then
+    getgenv()._BloxNamecallHooked = true
     local oldNamecall
     oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
         local method = getnamecallmethod()
+        local aimPos = getgenv()._BloxAimTargetPos
+        if aimPos and self == UserInputService and method == "GetMouseLocation" then
+            local cam = workspace.CurrentCamera
+            if cam then
+                local sp, onScreen = cam:WorldToViewportPoint(aimPos)
+                if onScreen then
+                    local inset = GuiService:GetGuiInset()
+                    return Vector2.new(sp.X + inset.X, sp.Y + inset.Y)
+                end
+            end
+        end
         if Config.RemoteSpy and (method == "FireServer" or method == "InvokeServer") and typeof(self) == "Instance" then
             local args = {...}
             pcall(function()
@@ -2282,9 +2293,9 @@ if type(hookmetamethod) == "function" and type(getnamecallmethod) == "function" 
     end)
 end
 
--- Separate Mouse.Hit / Mouse.Target Hook for Fruit Skill Aiming
-if type(hookmetamethod) == "function" and not getgenv()._BloxMouseHooked then
-    getgenv()._BloxMouseHooked = true
+-- Separate Mouse.Hit / Mouse.Target / Mouse.UnitRay Hook for Fruit Skill Aiming
+if type(hookmetamethod) == "function" and not getgenv()._BloxMouseHookedV2 then
+    getgenv()._BloxMouseHookedV2 = true
     local mouse = LocalPlayer:GetMouse()
     local oldIndex
     oldIndex = hookmetamethod(game, "__index", function(self, key)
@@ -2294,6 +2305,10 @@ if type(hookmetamethod) == "function" and not getgenv()._BloxMouseHooked then
                 return CFrame.new(aimPos)
             elseif (key == "Target" or key == "target") and getgenv()._BloxAimTargetPart then
                 return getgenv()._BloxAimTargetPart
+            elseif key == "UnitRay" then
+                local cam = workspace.CurrentCamera
+                local origin = cam and cam.CFrame.Position or aimPos
+                return Ray.new(origin, (aimPos - origin).Unit)
             end
         end
         return oldIndex(self, key)
