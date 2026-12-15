@@ -467,18 +467,6 @@ local function useFruitSkills(targetPos, fruitTool, targetPart)
             lastFruitSkill = os.clock()
             getgenv()._BloxAimTargetPos = targetPos
             getgenv()._BloxAimTargetPart = targetPart
-            if targetPos and cam then
-                local sp, onScreen = cam:WorldToViewportPoint(targetPos)
-                if onScreen then
-                    local inset = GuiService:GetGuiInset()
-                    local mx = math.clamp(sp.X + inset.X, 0, cam.ViewportSize.X)
-                    local my = math.clamp(sp.Y + inset.Y, 0, cam.ViewportSize.Y)
-                    pcall(function() VirtualInputManager:SendMouseMoveEvent(mx, my, game) end)
-                    if type(mousemoveabs) == "function" then
-                        pcall(mousemoveabs, mx, my)
-                    end
-                end
-            end
             if fruitTool then
                 local rem = fruitTool:FindFirstChild("RemoteEvent")
                 if rem then pcall(function() rem:FireServer(targetPos) end) end
