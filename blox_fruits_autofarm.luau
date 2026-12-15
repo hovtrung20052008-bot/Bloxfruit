@@ -87,7 +87,7 @@ local Config = {
     LegacyRoutine     = "Bartilo", -- "Bartilo" | "Rip Indra" | "Factory" | "Shanks" | "Cake Prince" | "Auto Law" | "Phoenix"
     RunLegacyRoutine  = false,
     TweenSpeed        = 200,
-    FarmHeight        = 16,
+    FarmHeight        = 12,
     AutoDodge         = true,
     DodgeRadius       = 18,
     FruitFinishHPPercent = 20,
@@ -612,14 +612,18 @@ local function attackTarget(mob)
     if Config.FastAttack and RegisterAttack and RegisterHit and activeWeapon ~= "Gun" then
         local hits = needWeaken
         if not hits then
-            hits = {}
+            local _, myHrp = getChar()
+            hits = {{mob, mHrp}}
             local enemies = workspace:FindFirstChild("Enemies")
-            if enemies then
+            if enemies and myHrp then
+                local maxRange = math.min(Config.KillAuraRange or 45, 50)
                 for _, e in ipairs(enemies:GetChildren()) do
-                    local eHrp = e:FindFirstChild("HumanoidRootPart")
-                    local eHum = e:FindFirstChildOfClass("Humanoid")
-                    if eHrp and eHum and eHum.Health > 0 and (eHrp.Position - mHrp.Position).Magnitude <= Config.KillAuraRange then
-                        table.insert(hits, {e, eHrp})
+                    if e ~= mob then
+                        local eHrp = e:FindFirstChild("HumanoidRootPart")
+                        local eHum = e:FindFirstChildOfClass("Humanoid")
+                        if eHrp and eHum and eHum.Health > 0 and (eHrp.Position - myHrp.Position).Magnitude <= maxRange then
+                            table.insert(hits, {e, eHrp})
+                        end
                     end
                 end
             end
