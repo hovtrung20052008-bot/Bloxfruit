@@ -1317,7 +1317,20 @@ for _, statDef in ipairs({
     end)
 end
 
-addSection(tabStatsShop, "Shop (Travel to Seller & Buy)")
+addSection(tabStatsShop, "Shop (Requirement Check, Auto-Fulfill & Buy)")
+local shopGoalLbl = Instance.new("TextLabel")
+shopGoalLbl.Size = UDim2.new(1, 0, 0, 42)
+shopGoalLbl.BackgroundColor3 = Color3.fromRGB(26, 29, 37)
+shopGoalLbl.Font = Enum.Font.Code
+shopGoalLbl.TextSize = 11
+shopGoalLbl.TextColor3 = Color3.fromRGB(255, 220, 140)
+shopGoalLbl.TextXAlignment = Enum.TextXAlignment.Left
+shopGoalLbl.TextYAlignment = Enum.TextYAlignment.Top
+shopGoalLbl.TextWrapped = true
+shopGoalLbl.Text = "  Shop Goal: Idle (Select an item & click Buy)"
+shopGoalLbl.Parent = tabStatsShop
+Instance.new("UICorner", shopGoalLbl).CornerRadius = UDim.new(0, 6)
+
 local SHOP_CATALOG = {
     Melee = {
         ["Dark Step"]       = {Sea = 1, MinLv = 1,    Beli = 150000,  Frags = 0,    Pos = Vector3.new(-1179, 14, 3832),     Args = {"BuyBlackLeg"}},
@@ -1342,7 +1355,7 @@ local SHOP_CATALOG = {
         ["Dual-Headed Blade"] = {Sea = 1, MinLv = 1,   Beli = 400000,  Frags = 0, Pos = Vector3.new(-4918, 42, 4340),   Args = {"BuyItem", "Dual-Headed Blade"}},
         ["Soul Cane"]         = {Sea = 1, MinLv = 1,   Beli = 750000,  Frags = 0, Pos = Vector3.new(-5379, 13, 8485),   Args = {"BuyItem", "Soul Cane"}},
         ["Bisento"]           = {Sea = 1, MinLv = 1,   Beli = 1200000, Frags = 0, Pos = Vector3.new(-4955, 295, -2640), Args = {"BuyItem", "Bisento"}},
-        ["True Triple Katana"]= {Sea = 2, MinLv = 850, Beli = 2000000, Frags = 0, Pos = Vector3.new(-12550, 337, -7505),Args = {"MysteriousMan", "2"}},
+        ["True Triple Katana"]= {Sea = 2, MinLv = 850, Beli = 2000000, Frags = 0, Pos = Vector3.new(-12550, 337, -7505),Args = {"MysteriousMan", "2"}, PreSwords = {"Saddi", "Shisui", "Wando"}, PreMastery = 300},
     },
     Item = {
         ["Buso Haki"]         = {Sea = 1, MinLv = 1,   Beli = 25000,   Frags = 0,    Pos = Vector3.new(1352, 27, -1336),   Args = {"BuyHaki", "Buso"}},
@@ -1373,16 +1386,66 @@ local function findOwnedToolByName(name)
     return nil
 end
 
+local function getInventoryItemInfo(itemName)
+    local ok, inv = pcall(function() return CommF_:InvokeServer("getInventory") end)
+    if ok and type(inv) == "table" then
+        for _, v in ipairs(inv) do
+            if type(v) == "table" and v.Name == itemName then
+                return v
+            end
+        end
+    end
+    return nil
+end
+
 local function refreshAllToggles()
     if type(toggleRefreshers) == "table" then
         for _, fn in ipairs(toggleRefreshers) do pcall(fn) end
     end
 end
 
-local function tryRemoteBuy(category, itemName)
-    local entry = SHOP_CATALOG[category] and SHOP_CATALOG[category][itemName]
-    if not entry then return end
+local activeShopGoal = nil
 
+local function stopShopGoalHelpers(goal)
+    if not goal or not goal.StartedHelpers then return end
+    for k, _ in pairs(goal.StartedHelpers) do
+        Config[k] = false
+    end
+    goal.StartedHelpers = {}
+    refreshAllToggles()
+end
+
+local function setShopHelper(goal, key, val)
+    if Config[key] ~= val then
+        Config[key] = val
+        if val and goal and goal.StartedHelpers then
+            goal.StartedHelpers[key] = true
+        end
+        refreshAllToggles()
+    end
+end
+
+local function travelAndInvokeBuy(itemName, entry)
+    if entry.Pos then
+        statusText = "Moving to Seller: " .. itemName
+        local deadline = os.clock() + 30
+        while alive and os.clock() < deadline do
+            local _, hrp = getChar()
+            if not hrp then break end
+            if (hrp.Position - entry.Pos).Magnitude <= 14 then break end
+            enterPortalIfNeeded(entry.Pos)
+            tweenTo(CFrame.new(entry.Pos + Vector3.new(0, 4, 0)))
+            task.wait(0.15)
+        end
+        stopTween()
+    end
+    local ok, res = pcall(function() return CommF_:InvokeServer(unpack(entry.Args)) end)
+    statusText = "Idle"
+    local bought = ok and (res == 1 or res == true or (type(res) == "string" and (string.find(string.lower(res), "success", 1, true) or string.find(string.lower(res), "equip", 1, true))))
+    return bought, res
+end
+
+local function evaluateShopStep(category, itemName, entry, goal)
     local lv = getDataVal("Level", 1)
     local beli = getDataVal("Beli", 0)
     local frags = getDataVal("Fragments", 0)
@@ -1391,118 +1454,229 @@ local function tryRemoteBuy(category, itemName)
     if entry.Sea and entry.Sea ~= detectedRegion then
         if entry.Sea == 2 and detectedRegion == 1 then
             if lv >= 700 then
-                notify("Requirement Not Met", string.format("%s is in Sea 2! Starting Auto Second Sea quest...", itemName))
-                Config.AutoSecondSea = true
+                return false, "Need Sea 2 (Doing Auto Second Sea)", function()
+                    setShopHelper(goal, "AutoFarmLevel", false)
+                    setShopHelper(goal, "AutoSecondSea", true)
+                end
             else
-                notify("Requirement Not Met", string.format("%s is in Sea 2 (Need Lv.700, you are Lv.%d). Starting Auto Farm Level!", itemName, lv))
-                Config.AutoFarmLevel = true
+                return false, string.format("Need Sea 2 / Lv.700 (Lv.%d/700)", lv), function()
+                    setShopHelper(goal, "AutoFarmLevel", true)
+                end
             end
         elseif entry.Sea == 3 and detectedRegion < 3 then
             if detectedRegion == 1 then
-                notify("Requirement Not Met", string.format("%s is in Sea 3 (Need Lv.1500 & Sea 2 first). Starting Auto Farm / Second Sea!", itemName))
-                if lv >= 700 then Config.AutoSecondSea = true else Config.AutoFarmLevel = true end
+                if lv >= 700 then
+                    return false, "Need Sea 3 (Unlocking Sea 2 first)", function()
+                        setShopHelper(goal, "AutoFarmLevel", false)
+                        setShopHelper(goal, "AutoSecondSea", true)
+                    end
+                else
+                    return false, string.format("Need Sea 3 / Lv.1500 (Lv.%d/1500)", lv), function()
+                        setShopHelper(goal, "AutoFarmLevel", true)
+                    end
+                end
             elseif lv >= 1500 then
-                notify("Requirement Not Met", string.format("%s is in Sea 3! Starting Auto Third Sea quest...", itemName))
-                Config.AutoThirdSea = true
+                return false, "Need Sea 3 (Doing Auto Third Sea)", function()
+                    setShopHelper(goal, "AutoFarmLevel", false)
+                    setShopHelper(goal, "AutoThirdSea", true)
+                end
             else
-                notify("Requirement Not Met", string.format("%s is in Sea 3 (Need Lv.1500, you are Lv.%d). Starting Auto Farm Level!", itemName, lv))
-                Config.AutoFarmLevel = true
+                return false, string.format("Need Sea 3 / Lv.1500 (Lv.%d/1500)", lv), function()
+                    setShopHelper(goal, "AutoFarmLevel", true)
+                end
             end
-        else
-            notify("Wrong Sea", string.format("%s is sold in Sea %d (you are in Sea %d).", itemName, entry.Sea, detectedRegion))
         end
-        refreshAllToggles()
-        return
     end
 
     -- 2. Check Level requirement
     if entry.MinLv and lv < entry.MinLv then
-        notify("Requirement Not Met", string.format("%s requires Lv.%d (you are Lv.%d). Starting Auto Farm Level!", itemName, entry.MinLv, lv))
-        Config.AutoFarmLevel = true
-        refreshAllToggles()
-        return
+        return false, string.format("Need Lv.%d (Currently Lv.%d)", entry.MinLv, lv), function()
+            setShopHelper(goal, "AutoFarmLevel", true)
+        end
     end
 
-    -- 3. Check Saber Puzzle requirement (e.g., Observation Haki)
+    -- 3. Check Saber Puzzle requirement (Observation Haki)
     if entry.ReqSaberPuzzle then
         local okP, prog = pcall(function() return CommF_:InvokeServer("ProQuestProgress") end)
         local killedShanks = okP and type(prog) == "table" and prog.KilledShanks == true
         if not killedShanks then
-            notify("Requirement Not Met", string.format("%s requires Saber Expert puzzle! Starting Saber Puzzle now...", itemName))
-            Config.SelectedPuzzle = "Jungle 5-Button & Saber Puzzle"
-            Config.RunPuzzle = true
-            refreshAllToggles()
-            return
+            return false, "Need Saber Expert Puzzle (Running Puzzle)", function()
+                Config.SelectedPuzzle = "Jungle 5-Button & Saber Puzzle"
+                setShopHelper(goal, "RunPuzzle", true)
+            end
         end
     end
 
-    -- 4. Check Prerequisite Fighting Style(s) & Mastery
+    -- 4. Check Prerequisite Fighting Styles & Mastery
     if entry.PreStyles and entry.PreMastery then
         for _, reqStyle in ipairs(entry.PreStyles) do
-            local tool = findOwnedToolByName(reqStyle)
-            if not tool then
-                notify("Requirement Not Met", string.format("%s requires %s (Mastery %d). Obtaining %s first...", itemName, reqStyle, entry.PreMastery, reqStyle))
-                if SHOP_CATALOG.Melee[reqStyle] then
-                    tryRemoteBuy("Melee", reqStyle)
+            if not (goal and goal.Mastered[reqStyle]) then
+                local tool = findOwnedToolByName(reqStyle)
+                if not tool then
+                    local reqEntry = SHOP_CATALOG.Melee[reqStyle]
+                    if reqEntry then
+                        local okSub, subDesc, subAct = evaluateShopStep("Melee", reqStyle, reqEntry, goal)
+                        if not okSub then
+                            return false, reqStyle .. ": " .. subDesc, subAct
+                        end
+                        return false, "Equipping/Buying " .. reqStyle .. " to check Mastery", function()
+                            setShopHelper(goal, "AutoFarmLevel", false)
+                            travelAndInvokeBuy(reqStyle, reqEntry)
+                        end
+                    end
+                else
+                    local mastery = getToolMastery(tool)
+                    if mastery < entry.PreMastery then
+                        return false, string.format("Need %s Mastery %d (%d/%d)", reqStyle, entry.PreMastery, mastery, entry.PreMastery), function()
+                            local char = LocalPlayer.Character
+                            local hum = char and char:FindFirstChildOfClass("Humanoid")
+                            if hum and tool.Parent ~= char then pcall(function() hum:EquipTool(tool) end) end
+                            Config.FarmWeapon = "Melee"
+                            setShopHelper(goal, "AutoFarmLevel", true)
+                        end
+                    else
+                        if goal then goal.Mastered[reqStyle] = true end
+                    end
                 end
-                return
-            end
-            local mastery = getToolMastery(tool)
-            if mastery < entry.PreMastery then
-                notify("Requirement Not Met", string.format("%s requires %s Mastery %d (currently %d). Auto-farming %s mastery!", itemName, reqStyle, entry.PreMastery, mastery, reqStyle))
-                local char = LocalPlayer.Character
-                local hum = char and char:FindFirstChildOfClass("Humanoid")
-                if hum and tool.Parent ~= char then pcall(function() hum:EquipTool(tool) end) end
-                Config.FarmWeapon = "Melee"
-                Config.TargetMastery = entry.PreMastery
-                Config.AutoFarmMastery = true
-                Config.AutoFarmLevel = true
-                refreshAllToggles()
-                return
             end
         end
     end
 
-    -- 5. Check Beli / Fragments
-    if beli < entry.Beli or frags < entry.Frags then
-        local needBeli = math.max(0, entry.Beli - beli)
-        local needFrags = math.max(0, entry.Frags - frags)
-        if needFrags > 0 and detectedRegion >= 2 then
-            notify("Insufficient Fragments", string.format("Need %d more Frags for %s (%d/%d). Starting Auto Raid to farm Fragments!", needFrags, itemName, frags, entry.Frags))
-            Config.AutoRaid = true
-        else
-            notify("Insufficient Funds", string.format("Need %d Beli & %d Frags for %s (You have %d Beli, %d Frags). Starting Auto Farm Level for Beli!", entry.Beli, entry.Frags, itemName, beli, frags))
-            Config.AutoFarmLevel = true
+    -- 5. Check Prerequisite Swords & Mastery (True Triple Katana)
+    if entry.PreSwords and entry.PreMastery then
+        for _, reqSword in ipairs(entry.PreSwords) do
+            if not (goal and goal.Mastered[reqSword]) then
+                local tool = findOwnedToolByName(reqSword)
+                local invItem = not tool and getInventoryItemInfo(reqSword) or nil
+                if not tool and not invItem then
+                    return false, string.format("Missing %s (Buy from Legendary Sword Dealer)", reqSword), nil
+                end
+                local mastery = tool and getToolMastery(tool) or (invItem and (invItem.Mastery or 0)) or 0
+                if mastery < entry.PreMastery then
+                    return false, string.format("Need %s Mastery %d (%d/%d)", reqSword, entry.PreMastery, mastery, entry.PreMastery), function()
+                        if not tool then
+                            pcall(function() CommF_:InvokeServer("LoadItem", reqSword) end)
+                            task.wait(0.25)
+                            tool = findOwnedToolByName(reqSword)
+                        end
+                        local char = LocalPlayer.Character
+                        local hum = char and char:FindFirstChildOfClass("Humanoid")
+                        if tool and hum and tool.Parent ~= char then pcall(function() hum:EquipTool(tool) end) end
+                        Config.FarmWeapon = "Sword"
+                        setShopHelper(goal, "AutoFarmLevel", true)
+                    end
+                else
+                    if goal then goal.Mastered[reqSword] = true end
+                end
+            end
         end
-        refreshAllToggles()
+    end
+
+    -- 6. Check Beli / Fragments
+    if beli < entry.Beli or frags < entry.Frags then
+        if frags < entry.Frags and detectedRegion >= 2 then
+            return false, string.format("Need %d Frags (%d/%d) - Farming Raids", entry.Frags, frags, entry.Frags), function()
+                setShopHelper(goal, "AutoFarmLevel", false)
+                setShopHelper(goal, "AutoRaid", true)
+            end
+        else
+            return false, string.format("Need %d Beli (%d/%d) - Farming Beli", entry.Beli, beli, entry.Beli), function()
+                setShopHelper(goal, "AutoFarmLevel", true)
+            end
+        end
+    end
+
+    return true, "All requirements met! Ready to buy.", nil
+end
+
+local function tryRemoteBuy(category, itemName)
+    local entry = SHOP_CATALOG[category] and SHOP_CATALOG[category][itemName]
+    if not entry then return end
+
+    -- Check if already equipped/owned in Backpack/Character or Inventory (for Swords/Guns)
+    if category == "Melee" and findOwnedToolByName(itemName) then
+        notify("Shop", itemName .. " is already equipped!")
+        shopGoalLbl.Text = "  Shop Goal: Already equipped " .. itemName
+        return
+    elseif category == "Sword" and (findOwnedToolByName(itemName) or getInventoryItemInfo(itemName)) then
+        notify("Shop", itemName .. " is already owned! Equipping...")
+        pcall(function() CommF_:InvokeServer("LoadItem", itemName) end)
+        shopGoalLbl.Text = "  Shop Goal: Already owned " .. itemName
         return
     end
 
-    -- 6. All requirements fulfilled -> travel to seller & buy
+    -- Cancel any previous shop goal cleanly
+    if activeShopGoal then
+        stopShopGoalHelpers(activeShopGoal)
+        activeShopGoal = nil
+    end
+
+    local goal = {
+        Category = category,
+        ItemName = itemName,
+        Entry = entry,
+        Mastered = {},
+        StartedHelpers = {},
+    }
+    activeShopGoal = goal
+
     task.spawn(function()
-        if entry.Pos then
-            statusText = "Moving to Seller: " .. itemName
-            local deadline = os.clock() + 30
-            while alive and os.clock() < deadline do
-                local _, hrp = getChar()
-                if not hrp then break end
-                if (hrp.Position - entry.Pos).Magnitude <= 14 then break end
-                enterPortalIfNeeded(entry.Pos)
-                tweenTo(CFrame.new(entry.Pos + Vector3.new(0, 4, 0)))
-                task.wait(0.15)
+        local ready, desc, action = evaluateShopStep(category, itemName, entry, goal)
+        if not ready then
+            notify("Shop Requirements", string.format("%s: %s", itemName, desc))
+            shopGoalLbl.Text = string.format("  Shop Goal: %s\n  %s", itemName, desc)
+            if not action then
+                activeShopGoal = nil
+                return
             end
-            stopTween()
         end
-        local ok, res = pcall(function() return CommF_:InvokeServer(unpack(entry.Args)) end)
-        statusText = "Idle"
-        local bought = ok and (res == 1 or res == true or (type(res) == "string" and (string.find(string.lower(res), "success", 1, true) or string.find(string.lower(res), "equip", 1, true))))
-        if bought then
-            notify("Shop", "Purchased & equipped " .. itemName .. "!")
-        else
-            notify("Shop Failed", string.format("Could not buy %s (Missing requirements/already owned? Server: %s)", itemName, tostring(res)))
+
+        local lastDesc = ""
+        while alive and activeShopGoal == goal do
+            local okReady, stepDesc, stepAction = evaluateShopStep(category, itemName, entry, goal)
+            if okReady then
+                stopShopGoalHelpers(goal)
+                shopGoalLbl.Text = string.format("  Shop Goal: %s\n  Buying from seller...", itemName)
+                local bought, res = travelAndInvokeBuy(itemName, entry)
+                if bought then
+                    notify("Shop", "Purchased & equipped " .. itemName .. "!")
+                    shopGoalLbl.Text = "  Shop Goal: Completed " .. itemName .. "!"
+                else
+                    notify("Shop Failed", string.format("Could not buy %s (Server: %s)", itemName, tostring(res)))
+                    shopGoalLbl.Text = "  Shop Goal: Failed - " .. tostring(res)
+                end
+                activeShopGoal = nil
+                return
+            end
+
+            if stepDesc ~= lastDesc then
+                lastDesc = stepDesc
+                shopGoalLbl.Text = string.format("  Shop Goal: %s\n  %s", itemName, stepDesc)
+            end
+            if stepAction then
+                stepAction()
+            else
+                stopShopGoalHelpers(goal)
+                notify("Shop Blocked", string.format("%s: %s", itemName, stepDesc))
+                activeShopGoal = nil
+                return
+            end
+            task.wait(1.5)
         end
     end)
 end
+
+addButton(tabStatsShop, "Cancel Shop Auto-Goal", function()
+    if activeShopGoal then
+        local name = activeShopGoal.ItemName
+        stopShopGoalHelpers(activeShopGoal)
+        activeShopGoal = nil
+        shopGoalLbl.Text = "  Shop Goal: Cancelled (" .. name .. ")"
+        notify("Shop", "Cancelled auto-goal for " .. name)
+    else
+        shopGoalLbl.Text = "  Shop Goal: Idle"
+    end
+end)
 
 addDropdown(tabStatsShop, "Melee Style", {"Dark Step", "Electric", "Water Kung Fu", "Dragon Breath", "Superhuman", "Death Step", "Sharkman Karate", "Electric Claw", "Dragon Talon", "Godhuman"}, "SelectedShopMelee")
 addButton(tabStatsShop, "Buy Selected Melee", function() tryRemoteBuy("Melee", Config.SelectedShopMelee) end)
