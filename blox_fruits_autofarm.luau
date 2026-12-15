@@ -1455,16 +1455,26 @@ local SHOP_CATALOG = {
     },
 }
 
+local TOOL_NAME_ALIASES = {
+    ["Dark Step"]     = {"Dark Step", "Black Leg"},
+    ["Electric"]      = {"Electric", "Electro"},
+    ["Water Kung Fu"] = {"Water Kung Fu", "Fishman Karate"},
+    ["Dragon Breath"] = {"Dragon Breath", "Dragon Claw"},
+}
+
 local function findOwnedToolByName(name)
+    local names = TOOL_NAME_ALIASES[name] or {name}
     local char = LocalPlayer.Character
-    if char then
-        local t = char:FindFirstChild(name)
-        if t and t:IsA("Tool") then return t end
-    end
     local bp = LocalPlayer:FindFirstChildOfClass("Backpack")
-    if bp then
-        local t = bp:FindFirstChild(name)
-        if t and t:IsA("Tool") then return t end
+    for _, n in ipairs(names) do
+        if char then
+            local t = char:FindFirstChild(n)
+            if t and t:IsA("Tool") then return t end
+        end
+        if bp then
+            local t = bp:FindFirstChild(n)
+            if t and t:IsA("Tool") then return t end
+        end
     end
     return nil
 end
@@ -1531,8 +1541,19 @@ local function travelAndInvokeBuy(itemName, entry)
         stopTween()
     end
     local ok, res = pcall(function() return CommF_:InvokeServer(unpack(entry.Args)) end)
-    statusText = "Idle"
-    local bought = ok and (res == 1 or res == true or (type(res) == "string" and (string.find(string.lower(res), "success", 1, true) or string.find(string.lower(res), "equip", 1, true))))
+    task.wait(0.25)
+    if not Config.AutoFarmLevel and not Config.AutoBossOnly then
+        statusText = "Idle"
+    end
+    local rLow = type(res) == "string" and string.lower(res) or ""
+    local bought = ok and (
+        res == 1 or res == 2 or res == true
+        or string.find(rLow, "success", 1, true)
+        or string.find(rLow, "equip", 1, true)
+        or string.find(rLow, "bought", 1, true)
+        or string.find(rLow, "learned", 1, true)
+        or findOwnedToolByName(itemName) ~= nil
+    )
     return bought, res
 end
 
