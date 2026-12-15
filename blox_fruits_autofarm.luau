@@ -63,7 +63,7 @@ local Config = {
     FastAttack        = true,
     AutoQuest         = true,
     BringMobs         = true,
-    BringRange        = 700,
+    BringRange        = 450,
     AutoHaki          = true,
     AutoKenHaki       = false,
     AutoSuperhuman    = false,
@@ -77,8 +77,8 @@ local Config = {
     AutoThirdSea      = false,
     LegacyRoutine     = "Bartilo", -- "Bartilo" | "Rip Indra" | "Factory" | "Shanks" | "Cake Prince" | "Auto Law" | "Phoenix"
     RunLegacyRoutine  = false,
-    TweenSpeed        = 280,
-    FarmHeight        = 18,
+    TweenSpeed        = 300,
+    FarmHeight        = 15,
     FruitFinishHPPercent = 20,
     SkillReachAssist  = true,
     AutoCamAim        = false,
@@ -310,7 +310,7 @@ local function tweenTo(cf)
         end)
     end
 
-    if d <= 35 then
+    if d <= 20 then
         if activeTween then
             pcall(function() activeTween:Cancel() end)
             activeTween = nil
@@ -325,25 +325,16 @@ local function tweenTo(cf)
         return true
     end
 
-    -- For long flights (> 250 studs), climb to safe sky altitude first so terrain/islands don't cause rubberbanding
-    local flightPos = targetPos
-    if d > 250 and hrp.Position.Y < 160 then
-        flightPos = Vector3.new(hrp.Position.X, 180, hrp.Position.Z)
-    elseif d > 250 then
-        flightPos = Vector3.new(targetPos.X, math.max(targetPos.Y, 180), targetPos.Z)
-    end
-
     hrp.Anchored = false
     steadyHoverPos = nil
     setFlightState(true)
-    if activeTween and activeTween.PlaybackState == Enum.PlaybackState.Playing and lastTweenPos and (lastTweenPos - flightPos).Magnitude < 16 then
+    if activeTween and activeTween.PlaybackState == Enum.PlaybackState.Playing and lastTweenPos and (lastTweenPos - targetPos).Magnitude < 16 then
         return false
     end
-    local flightDist = (hrp.Position - flightPos).Magnitude
-    local dur = math.max(0.05, flightDist / Config.TweenSpeed)
+    local dur = math.max(0.05, d / Config.TweenSpeed)
     if activeTween then pcall(function() activeTween:Cancel() end) end
-    lastTweenPos = flightPos
-    activeTween = TweenService:Create(hrp, TweenInfo.new(dur, Enum.EasingStyle.Linear), {CFrame = CFrame.new(flightPos)})
+    lastTweenPos = targetPos
+    activeTween = TweenService:Create(hrp, TweenInfo.new(dur, Enum.EasingStyle.Linear), {CFrame = CFrame.new(targetPos)})
     activeTween:Play()
     return false
 end
@@ -1681,14 +1672,10 @@ task.spawn(function()
 
                     local e = findNearestEnemy(bestQ.Mob)
                     local surfaceFinish = e and shouldUseFruitFinish(e)
-                    local anchorTarget = liveSpawn
-                    if e and e:FindFirstChild("HumanoidRootPart") and (e.HumanoidRootPart.Position - liveSpawn).Magnitude > 60 then
-                        anchorTarget = e.HumanoidRootPart.Position
-                    end
-                    local hoverPos = surfaceFinish and getSafeSidePos(anchorTarget) or (anchorTarget + Vector3.new(0, Config.FarmHeight, 0))
+                    local hoverPos = surfaceFinish and (liveSpawn + Vector3.new(0, 4, 6)) or (liveSpawn + Vector3.new(0, Config.FarmHeight, 0))
                     local atSpot = tweenTo(CFrame.new(hoverPos))
                     if atSpot then
-                        bringMobs(bestQ.Mob, anchorTarget)
+                        bringMobs(bestQ.Mob, liveSpawn)
                         if e then
                             statusText = surfaceFinish and ("Fruit Finisher (Surface): " .. bestQ.Mob) or ("Farming: " .. bestQ.Mob)
                             attackTarget(e)
