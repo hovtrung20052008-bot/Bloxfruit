@@ -1862,20 +1862,24 @@ addButton(tabEcon, "Buy Random Fruit (Zioles/Cousin)", function()
     end
     task.spawn(function()
         local gachaPosBySea = {
-            [1] = Vector3.new(-1442, 61, 14),
+            [1] = Vector3.new(-1005, 8, 1726), -- Middle Town (Blox Fruit Gacha / Zioles)
             [2] = Vector3.new(-388, 73, 297),
             [3] = Vector3.new(-12550, 337, -7505),
         }
         local gachaPos = gachaPosBySea[detectedRegion] or gachaPosBySea[1]
-        local npcFolder = workspace:FindFirstChild("NPCs")
-        local gachaNpc = npcFolder and (npcFolder:FindFirstChild("Blox Fruit Gacha") or npcFolder:FindFirstChild("Zioles"))
-        if gachaNpc and gachaNpc:FindFirstChild("HumanoidRootPart") then
-            gachaPos = gachaNpc.HumanoidRootPart.Position
+        local function refreshGachaNpcPos()
+            local npcFolder = workspace:FindFirstChild("NPCs")
+            local gachaNpc = npcFolder and (npcFolder:FindFirstChild("Blox Fruit Gacha") or npcFolder:FindFirstChild("Zioles"))
+            if gachaNpc and gachaNpc:FindFirstChild("HumanoidRootPart") then
+                gachaPos = gachaNpc.HumanoidRootPart.Position
+            end
         end
+        refreshGachaNpcPos()
 
         statusText = "Moving to Zioles (Gacha)..."
         local deadline = os.clock() + 30
         while alive and os.clock() < deadline do
+            refreshGachaNpcPos()
             local _, hrp = getChar()
             if not hrp then break end
             if enterPortalIfNeeded(gachaPos) then
