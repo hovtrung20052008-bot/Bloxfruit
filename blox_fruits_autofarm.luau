@@ -564,18 +564,56 @@ local function attackTarget(mob)
     end
 end
 
+local function getSafeGroundPos(basePos)
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    local ignore = {}
+    if LocalPlayer.Character then table.insert(ignore, LocalPlayer.Character) end
+    if workspace:FindFirstChild("Enemies") then table.insert(ignore, workspace.Enemies) end
+    params.FilterDescendantsInstances = ignore
+    local res = workspace:Raycast(basePos + Vector3.new(0, 30, 0), Vector3.new(0, -80, 0), params)
+    if res then
+        return Vector3.new(basePos.X, math.max(basePos.Y, res.Position.Y + 3.2), basePos.Z)
+    end
+    return basePos + Vector3.new(0, 3.2, 0)
+end
+
+local function getSafeSidePos(centerPos)
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    local ignore = {}
+    if LocalPlayer.Character then table.insert(ignore, LocalPlayer.Character) end
+    if workspace:FindFirstChild("Enemies") then table.insert(ignore, workspace.Enemies) end
+    params.FilterDescendantsInstances = ignore
+    local offsets = {
+        Vector3.new(0, 3.5, 6),
+        Vector3.new(0, 3.5, -6),
+        Vector3.new(6, 3.5, 0),
+        Vector3.new(-6, 3.5, 0),
+    }
+    for _, off in ipairs(offsets) do
+        local hitWall = workspace:Raycast(centerPos + Vector3.new(0, 3.5, 0), Vector3.new(off.X, 0, off.Z), params)
+        if not hitWall then
+            return getSafeGroundPos(centerPos + Vector3.new(off.X, 0, off.Z))
+        end
+    end
+    return centerPos + Vector3.new(0, 6, 0)
+end
+
 local function bringMobs(mobName, anchorPos)
     if not Config.BringMobs then return end
     local enemies = workspace:FindFirstChild("Enemies")
     if not enemies then return end
+    local safeAnchor = getSafeGroundPos(anchorPos)
     if sethiddenproperty then pcall(sethiddenproperty, LocalPlayer, "SimulationRadius", math.huge) end
     for _, e in ipairs(enemies:GetChildren()) do
         if not mobName or e.Name == mobName then
             local eHrp = e:FindFirstChild("HumanoidRootPart")
             local eHum = e:FindFirstChildOfClass("Humanoid")
-            if eHrp and eHum and eHum.Health > 0 and (eHrp.Position - anchorPos).Magnitude <= Config.BringRange then
-                eHrp.CFrame = CFrame.new(anchorPos)
-                eHrp.CanCollide = false
+            if eHrp and eHum and eHum.Health > 0 and (eHrp.Position - safeAnchor).Magnitude <= Config.BringRange then
+                if (eHrp.Position - safeAnchor).Magnitude > 4 then
+                    eHrp.CFrame = CFrame.new(safeAnchor)
+                end
                 eHrp.AssemblyLinearVelocity = Vector3.zero
                 eHrp.AssemblyAngularVelocity = Vector3.zero
                 eHum.WalkSpeed = 0
@@ -1620,10 +1658,11 @@ task.spawn(function()
 
                     local e = findNearestEnemy(bestQ.Mob)
                     local surfaceFinish = e and shouldUseFruitFinish(e)
-                    local hoverPos = surfaceFinish and (liveSpawn + Vector3.new(0, 4, 6)) or (liveSpawn + Vector3.new(0, Config.FarmHeight, 0))
+                    local safeGround = getSafeGroundPos(liveSpawn)
+                    local hoverPos = surfaceFinish and getSafeSidePos(safeGround) or (safeGround + Vector3.new(0, Config.FarmHeight, 0))
                     local atSpot = tweenTo(CFrame.new(hoverPos))
                     if atSpot then
-                        bringMobs(bestQ.Mob, liveSpawn)
+                        bringMobs(bestQ.Mob, safeGround)
                         if e then
                             statusText = surfaceFinish and ("Fruit Finisher (Surface): " .. bestQ.Mob) or ("Farming: " .. bestQ.Mob)
                             attackTarget(e)
