@@ -1320,59 +1320,165 @@ end
 addSection(tabStatsShop, "Shop (Travel to Seller & Buy)")
 local SHOP_CATALOG = {
     Melee = {
-        ["Dark Step"]       = {Sea = 1, Beli = 150000,  Frags = 0,    Pos = Vector3.new(-1179, 14, 3832),     Args = {"BuyBlackLeg"}},
-        ["Electric"]        = {Sea = 1, Beli = 500000,  Frags = 0,    Pos = Vector3.new(-5380, 13, -2148),    Args = {"BuyElectro"}},
-        ["Water Kung Fu"]   = {Sea = 1, Beli = 750000,  Frags = 0,    Pos = Vector3.new(61569, 18, 1020),     Args = {"BuyFishmanKarate"}},
-        ["Dragon Breath"]   = {Sea = 2, Beli = 0,       Frags = 1500, Pos = Vector3.new(708, 185, 650),       Args = {"BlackbeardReward", "DragonClaw", "2"}},
-        ["Superhuman"]      = {Sea = 2, Beli = 3000000, Frags = 0,    Pos = Vector3.new(1375, 247, -5187),    Args = {"BuySuperhuman"}},
-        ["Death Step"]      = {Sea = 2, Beli = 2500000, Frags = 5000, Pos = Vector3.new(6350, 297, -6788),    Args = {"BuyDeathStep"}},
-        ["Sharkman Karate"] = {Sea = 2, Beli = 2500000, Frags = 5000, Pos = Vector3.new(-2604, 239, -10891),  Args = {"BuySharkmanKarate"}},
-        ["Electric Claw"]   = {Sea = 3, Beli = 3000000, Frags = 5000, Pos = Vector3.new(-10371, 331, -10131), Args = {"BuyElectricClaw"}},
-        ["Dragon Talon"]    = {Sea = 3, Beli = 3000000, Frags = 5000, Pos = Vector3.new(5662, 1211, 865),     Args = {"BuyDragonTalon"}},
-        ["Godhuman"]        = {Sea = 3, Beli = 5000000, Frags = 5000, Pos = Vector3.new(-13776, 334, -9876),  Args = {"BuyGodhuman"}},
+        ["Dark Step"]       = {Sea = 1, MinLv = 1,    Beli = 150000,  Frags = 0,    Pos = Vector3.new(-1179, 14, 3832),     Args = {"BuyBlackLeg"}},
+        ["Electric"]        = {Sea = 1, MinLv = 1,    Beli = 500000,  Frags = 0,    Pos = Vector3.new(-5380, 13, -2148),    Args = {"BuyElectro"}},
+        ["Water Kung Fu"]   = {Sea = 1, MinLv = 1,    Beli = 750000,  Frags = 0,    Pos = Vector3.new(61569, 18, 1020),     Args = {"BuyFishmanKarate"}},
+        ["Dragon Breath"]   = {Sea = 2, MinLv = 700,  Beli = 0,       Frags = 1500, Pos = Vector3.new(708, 185, 650),       Args = {"BlackbeardReward", "DragonClaw", "2"}},
+        ["Superhuman"]      = {Sea = 2, MinLv = 700,  Beli = 3000000, Frags = 0,    Pos = Vector3.new(1375, 247, -5187),    Args = {"BuySuperhuman"}, PreStyles = {"Dark Step", "Electric", "Water Kung Fu", "Dragon Breath"}, PreMastery = 300},
+        ["Death Step"]      = {Sea = 2, MinLv = 700,  Beli = 2500000, Frags = 5000, Pos = Vector3.new(6350, 297, -6788),    Args = {"BuyDeathStep"}, PreStyles = {"Dark Step"}, PreMastery = 400},
+        ["Sharkman Karate"] = {Sea = 2, MinLv = 700,  Beli = 2500000, Frags = 5000, Pos = Vector3.new(-2604, 239, -10891),  Args = {"BuySharkmanKarate"}, PreStyles = {"Water Kung Fu"}, PreMastery = 400},
+        ["Electric Claw"]   = {Sea = 3, MinLv = 1500, Beli = 3000000, Frags = 5000, Pos = Vector3.new(-10371, 331, -10131), Args = {"BuyElectricClaw"}, PreStyles = {"Electric"}, PreMastery = 400},
+        ["Dragon Talon"]    = {Sea = 3, MinLv = 1500, Beli = 3000000, Frags = 5000, Pos = Vector3.new(5662, 1211, 865),     Args = {"BuyDragonTalon"}, PreStyles = {"Dragon Breath"}, PreMastery = 400},
+        ["Godhuman"]        = {Sea = 3, MinLv = 1500, Beli = 5000000, Frags = 5000, Pos = Vector3.new(-13776, 334, -9876),  Args = {"BuyGodhuman"}, PreStyles = {"Superhuman", "Death Step", "Sharkman Karate", "Electric Claw", "Dragon Talon"}, PreMastery = 400},
     },
     Sword = {
-        ["Katana"]            = {Sea = 1, Beli = 1000,    Frags = 0, Pos = Vector3.new(1080, 16, 1465),    Args = {"BuyItem", "Katana"}},
-        ["Cutlass"]           = {Sea = 1, Beli = 1000,    Frags = 0, Pos = Vector3.new(-1135, 14, 3832),   Args = {"BuyItem", "Cutlass"}},
-        ["Dual Katana"]       = {Sea = 1, Beli = 12000,   Frags = 0, Pos = Vector3.new(-1135, 14, 3832),   Args = {"BuyItem", "Dual Katana"}},
-        ["Iron Mace"]         = {Sea = 1, Beli = 25000,   Frags = 0, Pos = Vector3.new(-1135, 14, 3832),   Args = {"BuyItem", "Iron Mace"}},
-        ["Shark Saw"]         = {Sea = 1, Beli = 50000,   Frags = 0, Pos = Vector3.new(-4918, 42, 4340),   Args = {"BuyItem", "Shark Saw"}},
-        ["Triple Katana"]     = {Sea = 1, Beli = 60000,   Frags = 0, Pos = Vector3.new(-4918, 42, 4340),   Args = {"BuyItem", "Triple Katana"}},
-        ["Pipe"]              = {Sea = 1, Beli = 100000,  Frags = 0, Pos = Vector3.new(-4918, 42, 4340),   Args = {"BuyItem", "Pipe"}},
-        ["Dual-Headed Blade"] = {Sea = 1, Beli = 400000,  Frags = 0, Pos = Vector3.new(-4918, 42, 4340),   Args = {"BuyItem", "Dual-Headed Blade"}},
-        ["Soul Cane"]         = {Sea = 1, Beli = 750000,  Frags = 0, Pos = Vector3.new(-5379, 13, 8485),   Args = {"BuyItem", "Soul Cane"}},
-        ["Bisento"]           = {Sea = 1, Beli = 1200000, Frags = 0, Pos = Vector3.new(-4955, 295, -2640), Args = {"BuyItem", "Bisento"}},
-        ["True Triple Katana"]= {Sea = 2, Beli = 2000000, Frags = 0, Pos = Vector3.new(-12550, 337, -7505),Args = {"MysteriousMan", "2"}},
+        ["Katana"]            = {Sea = 1, MinLv = 1,   Beli = 1000,    Frags = 0, Pos = Vector3.new(1080, 16, 1465),    Args = {"BuyItem", "Katana"}},
+        ["Cutlass"]           = {Sea = 1, MinLv = 1,   Beli = 1000,    Frags = 0, Pos = Vector3.new(-1135, 14, 3832),   Args = {"BuyItem", "Cutlass"}},
+        ["Dual Katana"]       = {Sea = 1, MinLv = 1,   Beli = 12000,   Frags = 0, Pos = Vector3.new(-1135, 14, 3832),   Args = {"BuyItem", "Dual Katana"}},
+        ["Iron Mace"]         = {Sea = 1, MinLv = 1,   Beli = 25000,   Frags = 0, Pos = Vector3.new(-1135, 14, 3832),   Args = {"BuyItem", "Iron Mace"}},
+        ["Shark Saw"]         = {Sea = 1, MinLv = 1,   Beli = 50000,   Frags = 0, Pos = Vector3.new(-4918, 42, 4340),   Args = {"BuyItem", "Shark Saw"}},
+        ["Triple Katana"]     = {Sea = 1, MinLv = 1,   Beli = 60000,   Frags = 0, Pos = Vector3.new(-4918, 42, 4340),   Args = {"BuyItem", "Triple Katana"}},
+        ["Pipe"]              = {Sea = 1, MinLv = 1,   Beli = 100000,  Frags = 0, Pos = Vector3.new(-4918, 42, 4340),   Args = {"BuyItem", "Pipe"}},
+        ["Dual-Headed Blade"] = {Sea = 1, MinLv = 1,   Beli = 400000,  Frags = 0, Pos = Vector3.new(-4918, 42, 4340),   Args = {"BuyItem", "Dual-Headed Blade"}},
+        ["Soul Cane"]         = {Sea = 1, MinLv = 1,   Beli = 750000,  Frags = 0, Pos = Vector3.new(-5379, 13, 8485),   Args = {"BuyItem", "Soul Cane"}},
+        ["Bisento"]           = {Sea = 1, MinLv = 1,   Beli = 1200000, Frags = 0, Pos = Vector3.new(-4955, 295, -2640), Args = {"BuyItem", "Bisento"}},
+        ["True Triple Katana"]= {Sea = 2, MinLv = 850, Beli = 2000000, Frags = 0, Pos = Vector3.new(-12550, 337, -7505),Args = {"MysteriousMan", "2"}},
     },
     Item = {
-        ["Buso Haki"]         = {Sea = 1, Beli = 25000,   Frags = 0,    Pos = Vector3.new(1352, 27, -1336),   Args = {"BuyHaki", "Buso"}},
-        ["Geppo"]             = {Sea = 1, Beli = 10000,   Frags = 0,    Pos = Vector3.new(1352, 27, -1336),   Args = {"BuyHaki", "Geppo"}},
-        ["Soru"]              = {Sea = 1, Beli = 100000,  Frags = 0,    Pos = Vector3.new(1352, 27, -1336),   Args = {"BuyHaki", "Soru"}},
-        ["Observation Haki"]  = {Sea = 1, Beli = 750000,  Frags = 0,    Pos = Vector3.new(-7894, 5545, -380), Args = {"KenTalk", "Buy"}},
-        ["Slingshot"]         = {Sea = 1, Beli = 5000,    Frags = 0,    Pos = Vector3.new(-1135, 14, 3832),   Args = {"BuyItem", "Slingshot"}},
-        ["Musket"]            = {Sea = 1, Beli = 8000,    Frags = 0,    Pos = Vector3.new(-1135, 14, 3832),   Args = {"BuyItem", "Musket"}},
-        ["Flintlock"]         = {Sea = 1, Beli = 10500,   Frags = 0,    Pos = Vector3.new(-4918, 42, 4340),   Args = {"BuyItem", "Flintlock"}},
-        ["Refined Slingshot"] = {Sea = 1, Beli = 30000,   Frags = 0,    Pos = Vector3.new(-4918, 42, 4340),   Args = {"BuyItem", "Refined Slingshot"}},
-        ["Refined Flintlock"] = {Sea = 1, Beli = 65000,   Frags = 0,    Pos = Vector3.new(-4918, 42, 4340),   Args = {"BuyItem", "Refined Flintlock"}},
-        ["Cannon"]            = {Sea = 1, Beli = 100000,  Frags = 0,    Pos = Vector3.new(5255, 39, 4050),    Args = {"BuyItem", "Cannon"}},
-        ["Kabucha"]           = {Sea = 2, Beli = 0,       Frags = 1500, Pos = Vector3.new(-16176, 12, 440),   Args = {"BlackbeardReward", "Slingshot", "2"}},
+        ["Buso Haki"]         = {Sea = 1, MinLv = 1,   Beli = 25000,   Frags = 0,    Pos = Vector3.new(1352, 27, -1336),   Args = {"BuyHaki", "Buso"}},
+        ["Geppo"]             = {Sea = 1, MinLv = 1,   Beli = 10000,   Frags = 0,    Pos = Vector3.new(1352, 27, -1336),   Args = {"BuyHaki", "Geppo"}},
+        ["Soru"]              = {Sea = 1, MinLv = 1,   Beli = 100000,  Frags = 0,    Pos = Vector3.new(1352, 27, -1336),   Args = {"BuyHaki", "Soru"}},
+        ["Observation Haki"]  = {Sea = 1, MinLv = 300, Beli = 750000,  Frags = 0,    Pos = Vector3.new(-7894, 5545, -380), Args = {"KenTalk", "Buy"}, ReqSaberPuzzle = true},
+        ["Slingshot"]         = {Sea = 1, MinLv = 1,   Beli = 5000,    Frags = 0,    Pos = Vector3.new(-1135, 14, 3832),   Args = {"BuyItem", "Slingshot"}},
+        ["Musket"]            = {Sea = 1, MinLv = 1,   Beli = 8000,    Frags = 0,    Pos = Vector3.new(-1135, 14, 3832),   Args = {"BuyItem", "Musket"}},
+        ["Flintlock"]         = {Sea = 1, MinLv = 1,   Beli = 10500,   Frags = 0,    Pos = Vector3.new(-4918, 42, 4340),   Args = {"BuyItem", "Flintlock"}},
+        ["Refined Slingshot"] = {Sea = 1, MinLv = 1,   Beli = 30000,   Frags = 0,    Pos = Vector3.new(-4918, 42, 4340),   Args = {"BuyItem", "Refined Slingshot"}},
+        ["Refined Flintlock"] = {Sea = 1, MinLv = 1,   Beli = 65000,   Frags = 0,    Pos = Vector3.new(-4918, 42, 4340),   Args = {"BuyItem", "Refined Flintlock"}},
+        ["Cannon"]            = {Sea = 1, MinLv = 1,   Beli = 100000,  Frags = 0,    Pos = Vector3.new(5255, 39, 4050),    Args = {"BuyItem", "Cannon"}},
+        ["Kabucha"]           = {Sea = 2, MinLv = 700, Beli = 0,       Frags = 1500, Pos = Vector3.new(-16176, 12, 440),   Args = {"BlackbeardReward", "Slingshot", "2"}},
     },
 }
+
+local function findOwnedToolByName(name)
+    local char = LocalPlayer.Character
+    if char then
+        local t = char:FindFirstChild(name)
+        if t and t:IsA("Tool") then return t end
+    end
+    local bp = LocalPlayer:FindFirstChildOfClass("Backpack")
+    if bp then
+        local t = bp:FindFirstChild(name)
+        if t and t:IsA("Tool") then return t end
+    end
+    return nil
+end
+
+local function refreshAllToggles()
+    if type(toggleRefreshers) == "table" then
+        for _, fn in ipairs(toggleRefreshers) do pcall(fn) end
+    end
+end
 
 local function tryRemoteBuy(category, itemName)
     local entry = SHOP_CATALOG[category] and SHOP_CATALOG[category][itemName]
     if not entry then return end
-    if entry.Sea and entry.Sea ~= detectedRegion then
-        notify("Wrong Sea", string.format("%s is sold in Sea %d (you are in Sea %d).", itemName, entry.Sea, detectedRegion))
-        return
-    end
+
+    local lv = getDataVal("Level", 1)
     local beli = getDataVal("Beli", 0)
     local frags = getDataVal("Fragments", 0)
-    if beli < entry.Beli or frags < entry.Frags then
-        local msg = string.format("Not enough funds for %s! Need %d Beli & %d Frags (You have %d Beli, %d Frags).", itemName, entry.Beli, entry.Frags, beli, frags)
-        notify("Insufficient Funds", msg)
+
+    -- 1. Check Sea requirement
+    if entry.Sea and entry.Sea ~= detectedRegion then
+        if entry.Sea == 2 and detectedRegion == 1 then
+            if lv >= 700 then
+                notify("Requirement Not Met", string.format("%s is in Sea 2! Starting Auto Second Sea quest...", itemName))
+                Config.AutoSecondSea = true
+            else
+                notify("Requirement Not Met", string.format("%s is in Sea 2 (Need Lv.700, you are Lv.%d). Starting Auto Farm Level!", itemName, lv))
+                Config.AutoFarmLevel = true
+            end
+        elseif entry.Sea == 3 and detectedRegion < 3 then
+            if detectedRegion == 1 then
+                notify("Requirement Not Met", string.format("%s is in Sea 3 (Need Lv.1500 & Sea 2 first). Starting Auto Farm / Second Sea!", itemName))
+                if lv >= 700 then Config.AutoSecondSea = true else Config.AutoFarmLevel = true end
+            elseif lv >= 1500 then
+                notify("Requirement Not Met", string.format("%s is in Sea 3! Starting Auto Third Sea quest...", itemName))
+                Config.AutoThirdSea = true
+            else
+                notify("Requirement Not Met", string.format("%s is in Sea 3 (Need Lv.1500, you are Lv.%d). Starting Auto Farm Level!", itemName, lv))
+                Config.AutoFarmLevel = true
+            end
+        else
+            notify("Wrong Sea", string.format("%s is sold in Sea %d (you are in Sea %d).", itemName, entry.Sea, detectedRegion))
+        end
+        refreshAllToggles()
         return
     end
+
+    -- 2. Check Level requirement
+    if entry.MinLv and lv < entry.MinLv then
+        notify("Requirement Not Met", string.format("%s requires Lv.%d (you are Lv.%d). Starting Auto Farm Level!", itemName, entry.MinLv, lv))
+        Config.AutoFarmLevel = true
+        refreshAllToggles()
+        return
+    end
+
+    -- 3. Check Saber Puzzle requirement (e.g., Observation Haki)
+    if entry.ReqSaberPuzzle then
+        local okP, prog = pcall(function() return CommF_:InvokeServer("ProQuestProgress") end)
+        local killedShanks = okP and type(prog) == "table" and prog.KilledShanks == true
+        if not killedShanks then
+            notify("Requirement Not Met", string.format("%s requires Saber Expert puzzle! Starting Saber Puzzle now...", itemName))
+            Config.SelectedPuzzle = "Jungle 5-Button & Saber Puzzle"
+            Config.RunPuzzle = true
+            refreshAllToggles()
+            return
+        end
+    end
+
+    -- 4. Check Prerequisite Fighting Style(s) & Mastery
+    if entry.PreStyles and entry.PreMastery then
+        for _, reqStyle in ipairs(entry.PreStyles) do
+            local tool = findOwnedToolByName(reqStyle)
+            if not tool then
+                notify("Requirement Not Met", string.format("%s requires %s (Mastery %d). Obtaining %s first...", itemName, reqStyle, entry.PreMastery, reqStyle))
+                if SHOP_CATALOG.Melee[reqStyle] then
+                    tryRemoteBuy("Melee", reqStyle)
+                end
+                return
+            end
+            local mastery = getToolMastery(tool)
+            if mastery < entry.PreMastery then
+                notify("Requirement Not Met", string.format("%s requires %s Mastery %d (currently %d). Auto-farming %s mastery!", itemName, reqStyle, entry.PreMastery, mastery, reqStyle))
+                local char = LocalPlayer.Character
+                local hum = char and char:FindFirstChildOfClass("Humanoid")
+                if hum and tool.Parent ~= char then pcall(function() hum:EquipTool(tool) end) end
+                Config.FarmWeapon = "Melee"
+                Config.TargetMastery = entry.PreMastery
+                Config.AutoFarmMastery = true
+                Config.AutoFarmLevel = true
+                refreshAllToggles()
+                return
+            end
+        end
+    end
+
+    -- 5. Check Beli / Fragments
+    if beli < entry.Beli or frags < entry.Frags then
+        local needBeli = math.max(0, entry.Beli - beli)
+        local needFrags = math.max(0, entry.Frags - frags)
+        if needFrags > 0 and detectedRegion >= 2 then
+            notify("Insufficient Fragments", string.format("Need %d more Frags for %s (%d/%d). Starting Auto Raid to farm Fragments!", needFrags, itemName, frags, entry.Frags))
+            Config.AutoRaid = true
+        else
+            notify("Insufficient Funds", string.format("Need %d Beli & %d Frags for %s (You have %d Beli, %d Frags). Starting Auto Farm Level for Beli!", entry.Beli, entry.Frags, itemName, beli, frags))
+            Config.AutoFarmLevel = true
+        end
+        refreshAllToggles()
+        return
+    end
+
+    -- 6. All requirements fulfilled -> travel to seller & buy
     task.spawn(function()
         if entry.Pos then
             statusText = "Moving to Seller: " .. itemName
@@ -1381,6 +1487,7 @@ local function tryRemoteBuy(category, itemName)
                 local _, hrp = getChar()
                 if not hrp then break end
                 if (hrp.Position - entry.Pos).Magnitude <= 14 then break end
+                enterPortalIfNeeded(entry.Pos)
                 tweenTo(CFrame.new(entry.Pos + Vector3.new(0, 4, 0)))
                 task.wait(0.15)
             end
