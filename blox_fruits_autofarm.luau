@@ -1415,16 +1415,16 @@ Instance.new("UICorner", shopGoalLbl).CornerRadius = UDim.new(0, 6)
 
 local SHOP_CATALOG = {
     Melee = {
-        ["Dark Step"]       = {Sea = 1, MinLv = 1,    Beli = 150000,  Frags = 0,    Pos = Vector3.new(-1179, 14, 3832),     Args = {"BuyBlackLeg"}},
-        ["Electric"]        = {Sea = 1, MinLv = 1,    Beli = 500000,  Frags = 0,    Pos = Vector3.new(-5380, 13, -2148),    Args = {"BuyElectro"}},
-        ["Water Kung Fu"]   = {Sea = 1, MinLv = 1,    Beli = 750000,  Frags = 0,    Pos = Vector3.new(61569, 18, 1020),     Args = {"BuyFishmanKarate"}},
-        ["Dragon Breath"]   = {Sea = 2, MinLv = 700,  Beli = 0,       Frags = 1500, Pos = Vector3.new(708, 185, 650),       Args = {"BlackbeardReward", "DragonClaw", "2"}},
-        ["Superhuman"]      = {Sea = 2, MinLv = 700,  Beli = 3000000, Frags = 0,    Pos = Vector3.new(1375, 247, -5187),    Args = {"BuySuperhuman"}, PreStyles = {"Dark Step", "Electric", "Water Kung Fu", "Dragon Breath"}, PreMastery = 300},
-        ["Death Step"]      = {Sea = 2, MinLv = 700,  Beli = 2500000, Frags = 5000, Pos = Vector3.new(6350, 297, -6788),    Args = {"BuyDeathStep"}, PreStyles = {"Dark Step"}, PreMastery = 400},
-        ["Sharkman Karate"] = {Sea = 2, MinLv = 700,  Beli = 2500000, Frags = 5000, Pos = Vector3.new(-2604, 239, -10891),  Args = {"BuySharkmanKarate"}, PreStyles = {"Water Kung Fu"}, PreMastery = 400},
-        ["Electric Claw"]   = {Sea = 3, MinLv = 1500, Beli = 3000000, Frags = 5000, Pos = Vector3.new(-10371, 331, -10131), Args = {"BuyElectricClaw"}, PreStyles = {"Electric"}, PreMastery = 400},
-        ["Dragon Talon"]    = {Sea = 3, MinLv = 1500, Beli = 3000000, Frags = 5000, Pos = Vector3.new(5662, 1211, 865),     Args = {"BuyDragonTalon"}, PreStyles = {"Dragon Breath"}, PreMastery = 400},
-        ["Godhuman"]        = {Sea = 3, MinLv = 1500, Beli = 5000000, Frags = 5000, Pos = Vector3.new(-13776, 334, -9876),  Args = {"BuyGodhuman"}, PreStyles = {"Superhuman", "Death Step", "Sharkman Karate", "Electric Claw", "Dragon Talon"}, PreMastery = 400},
+        ["Dark Step"]       = {Sea = 1, MinLv = 1,    Beli = 150000,  Frags = 0,    Pos = Vector3.new(-1179, 14, 3832),     NpcName = "Dark Step Teacher",    Args = {"BuyBlackLeg"}},
+        ["Electric"]        = {Sea = 1, MinLv = 1,    Beli = 500000,  Frags = 0,    Pos = Vector3.new(-4629, 12, -356),     NpcName = "Mad Scientist",        Args = {"BuyElectro"}},
+        ["Water Kung Fu"]   = {Sea = 1, MinLv = 1,    Beli = 750000,  Frags = 0,    Pos = Vector3.new(61569, 18, 1020),     NpcName = "Water Kung-Fu Teacher",Args = {"BuyFishmanKarate"}},
+        ["Dragon Breath"]   = {Sea = 2, MinLv = 700,  Beli = 0,       Frags = 1500, Pos = Vector3.new(708, 185, 650),       NpcName = "Sabi",                 Args = {"BlackbeardReward", "DragonClaw", "2"}},
+        ["Superhuman"]      = {Sea = 2, MinLv = 700,  Beli = 3000000, Frags = 0,    Pos = Vector3.new(1375, 247, -5187),    NpcName = "Martial Arts Master",  Args = {"BuySuperhuman"}, PreStyles = {"Dark Step", "Electric", "Water Kung Fu", "Dragon Breath"}, PreMastery = 300},
+        ["Death Step"]      = {Sea = 2, MinLv = 700,  Beli = 2500000, Frags = 5000, Pos = Vector3.new(6350, 297, -6788),    NpcName = "Phoeyu, the Reformed", Args = {"BuyDeathStep"}, PreStyles = {"Dark Step"}, PreMastery = 400},
+        ["Sharkman Karate"] = {Sea = 2, MinLv = 700,  Beli = 2500000, Frags = 5000, Pos = Vector3.new(-2604, 239, -10891),  NpcName = "Daigrock, the Sharkman",Args = {"BuySharkmanKarate"}, PreStyles = {"Water Kung Fu"}, PreMastery = 400},
+        ["Electric Claw"]   = {Sea = 3, MinLv = 1500, Beli = 3000000, Frags = 5000, Pos = Vector3.new(-10371, 331, -10131), NpcName = "Previous Hero",        Args = {"BuyElectricClaw"}, PreStyles = {"Electric"}, PreMastery = 400},
+        ["Dragon Talon"]    = {Sea = 3, MinLv = 1500, Beli = 3000000, Frags = 5000, Pos = Vector3.new(5662, 1211, 865),     NpcName = "Uzoth",                Args = {"BuyDragonTalon"}, PreStyles = {"Dragon Breath"}, PreMastery = 400},
+        ["Godhuman"]        = {Sea = 3, MinLv = 1500, Beli = 5000000, Frags = 5000, Pos = Vector3.new(-13776, 334, -9876),  NpcName = "Ancient Monk",         Args = {"BuyGodhuman"}, PreStyles = {"Superhuman", "Death Step", "Sharkman Karate", "Electric Claw", "Dragon Talon"}, PreMastery = 400},
     },
     Sword = {
         ["Katana"]            = {Sea = 1, MinLv = 1,   Beli = 1000,    Frags = 0, Pos = Vector3.new(1080, 16, 1465),    Args = {"BuyItem", "Katana"}},
@@ -1536,9 +1536,16 @@ local function travelAndInvokeBuy(itemName, entry)
         while alive and os.clock() < deadline do
             local _, hrp = getChar()
             if not hrp then break end
-            if (hrp.Position - entry.Pos).Magnitude <= 14 then break end
-            enterPortalIfNeeded(entry.Pos)
-            tweenTo(CFrame.new(entry.Pos + Vector3.new(0, 4, 0)))
+            local dest = entry.Pos
+            if entry.NpcName then
+                local npcs = workspace:FindFirstChild("NPCs")
+                local npc = npcs and npcs:FindFirstChild(entry.NpcName)
+                local nHrp = npc and npc:FindFirstChild("HumanoidRootPart")
+                if nHrp then dest = nHrp.Position end
+            end
+            if (hrp.Position - dest).Magnitude <= 10 then break end
+            enterPortalIfNeeded(dest)
+            tweenTo(CFrame.new(dest + Vector3.new(0, 3, 0)))
             task.wait(0.15)
         end
         stopTween()
