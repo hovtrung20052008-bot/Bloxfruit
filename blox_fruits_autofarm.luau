@@ -60,6 +60,7 @@ local Config = {
     -- Main / Farming
     AutoFarmLevel     = false,
     AutoBossFirst     = true,
+    AutoBossOnly      = false,
     FarmWeapon        = "Melee", -- "Melee" | "Sword" | "Gun" | "Devil Fruit"
     FastAttack        = true,
     AutoQuest         = true,
@@ -306,12 +307,14 @@ local function setFlightState(flying)
 end
 
 local ensureClearHoverPos
+local lastGoalPos = nil
 stopTween = function()
     if activeTween then
         pcall(function() activeTween:Cancel() end)
         activeTween = nil
     end
     lastTweenPos = nil
+    lastGoalPos = nil
     steadyHoverPos = nil
     local _, hrp = getChar()
     if hrp then
@@ -330,8 +333,9 @@ end
 
 local lastStreamReq = 0
 tweenTo = function(cf)
-    local _, hrp = getChar()
+    local char, hrp, hum = getChar()
     if not hrp then return false end
+    if hum and hum.Sit then hum.Sit = false end
     local targetPos = cf.Position
     local d = (hrp.Position - targetPos).Magnitude
 
@@ -348,9 +352,9 @@ tweenTo = function(cf)
             activeTween = nil
         end
         lastTweenPos = nil
+        lastGoalPos = nil
         steadyHoverPos = targetPos
         setFlightState(false)
-        local char = LocalPlayer.Character
         if char then
             for _, p in ipairs(char:GetDescendants()) do
                 if p:IsA("BasePart") then p.CanCollide = false end
@@ -366,12 +370,15 @@ tweenTo = function(cf)
     hrp.Anchored = false
     steadyHoverPos = nil
     setFlightState(true)
-    if activeTween and activeTween.PlaybackState == Enum.PlaybackState.Playing and lastTweenPos and (lastTweenPos - targetPos).Magnitude < 16 then
-        -- Watchdog: if stuck in flight for >8s without moving, reset tween
-        if lastFlightCheckPos and (hrp.Position - lastFlightCheckPos).Magnitude < 2 then
-            if os.clock() - (lastFlightMoveTime or os.clock()) > 8 then
+
+    if activeTween and activeTween.PlaybackState == Enum.PlaybackState.Playing and lastGoalPos and (lastGoalPos - targetPos).Magnitude < 16 then
+        -- Watchdog: if stuck in flight for >2.5s without moving, pop up over obstacle and reset tween
+        if lastFlightCheckPos and (hrp.Position - lastFlightCheckPos).Magnitude < 2.5 then
+            if os.clock() - (lastFlightMoveTime or os.clock()) > 2.5 then
                 pcall(function() activeTween:Cancel() end)
                 activeTween = nil
+                hrp.CFrame = hrp.CFrame + Vector3.new(0, 45, 0)
+                lastFlightCheckPos = hrp.Position
                 lastFlightMoveTime = os.clock()
             end
         else
@@ -380,12 +387,32 @@ tweenTo = function(cf)
         end
         return false
     end
+
+    -- Obstacle avoidance: if a wall/building is ahead, fly high directly above targetPos first, then drop down
+    local flightTarget = targetPos
+    local horizDist = Vector2.new(hrp.Position.X - targetPos.X, hrp.Position.Z - targetPos.Z).Magnitude
+    if horizDist > 25 and hrp.Position.X < 50000 and hrp.Position.Y < targetPos.Y + 65 then
+        local params = RaycastParams.new()
+        params.FilterType = Enum.RaycastFilterType.Exclude
+        local ignore = {char}
+        if workspace:FindFirstChild("Enemies") then table.insert(ignore, workspace.Enemies) end
+        params.FilterDescendantsInstances = ignore
+        local dir = (targetPos - hrp.Position).Unit * math.min(d - 10, 80)
+        local hit = workspace:Raycast(hrp.Position, dir, params)
+        if hit and hit.Instance and hit.Instance.CanCollide then
+            local safeY = math.max(hrp.Position.Y, targetPos.Y) + 85
+            flightTarget = Vector3.new(targetPos.X, safeY, targetPos.Z)
+        end
+    end
+
     lastFlightCheckPos = hrp.Position
     lastFlightMoveTime = os.clock()
-    local dur = math.max(0.05, d / Config.TweenSpeed)
+    local fDist = (hrp.Position - flightTarget).Magnitude
+    local dur = math.max(0.05, fDist / Config.TweenSpeed)
     if activeTween then pcall(function() activeTween:Cancel() end) end
-    lastTweenPos = targetPos
-    activeTween = TweenService:Create(hrp, TweenInfo.new(dur, Enum.EasingStyle.Linear), {CFrame = CFrame.new(targetPos)})
+    lastGoalPos = targetPos
+    lastTweenPos = flightTarget
+    activeTween = TweenService:Create(hrp, TweenInfo.new(dur, Enum.EasingStyle.Linear), {CFrame = CFrame.new(flightTarget)})
     activeTween:Play()
     return false
 end
@@ -697,32 +724,32 @@ end
 
 local BOSS_QUESTS = {
     -- Sea 1
-    ["The Gorilla King"]     = {Region = 1, Min = 20,   Quest = "JungleQuest",         Level = 3, NPC = Vector3.new(-1601, 37, 153)},
-    ["Bobby"]                = {Region = 1, Min = 55,   Quest = "BuggyQuest1",         Level = 3, NPC = Vector3.new(-1140, 5, 3829)},
-    ["Yeti"]                 = {Region = 1, Min = 105,  Quest = "SnowQuest",           Level = 3, NPC = Vector3.new(1386, 87, -1298)},
-    ["Vice Admiral"]         = {Region = 1, Min = 130,  Quest = "MarineQuest2",        Level = 2, NPC = Vector3.new(-5035, 29, 4324)},
-    ["Warden"]               = {Region = 1, Min = 220,  Quest = "ImpelQuest",          Level = 1, NPC = Vector3.new(5191, 4, 692)},
-    ["Chief Warden"]         = {Region = 1, Min = 230,  Quest = "ImpelQuest",          Level = 2, NPC = Vector3.new(5191, 4, 692)},
-    ["Swan"]                 = {Region = 1, Min = 240,  Quest = "ImpelQuest",          Level = 3, NPC = Vector3.new(5191, 4, 692)},
-    ["Magma Admiral"]        = {Region = 1, Min = 350,  Quest = "MagmaQuest",          Level = 3, NPC = Vector3.new(-5316, 12, 8517)},
-    ["Fishman Lord"]         = {Region = 1, Min = 425,  Quest = "FishmanQuest",        Level = 3, NPC = Vector3.new(61123, 19, 1569)},
-    ["Wysper"]               = {Region = 1, Min = 500,  Quest = "SkyExp1Quest",        Level = 3, NPC = Vector3.new(-7861, 5545, -380)},
-    ["Thunder God"]          = {Region = 1, Min = 575,  Quest = "SkyExp2Quest",        Level = 3, NPC = Vector3.new(-7903, 5636, -1412)},
-    ["Cyborg"]               = {Region = 1, Min = 675,  Quest = "FountainQuest",       Level = 3, NPC = Vector3.new(5255, 39, 4050)},
+    ["The Gorilla King"]     = {Region = 1, Min = 20,   Quest = "JungleQuest",         Level = 3, NPC = Vector3.new(-1601, 37, 153),    Spawn = Vector3.new(-1142, 40, -515)},
+    ["Bobby"]                = {Region = 1, Min = 55,   Quest = "BuggyQuest1",         Level = 3, NPC = Vector3.new(-1140, 5, 3829),    Spawn = Vector3.new(-1147, 15, 4305)},
+    ["Yeti"]                 = {Region = 1, Min = 105,  Quest = "SnowQuest",           Level = 3, NPC = Vector3.new(1386, 87, -1298),   Spawn = Vector3.new(1201, 144, -1550)},
+    ["Vice Admiral"]         = {Region = 1, Min = 130,  Quest = "MarineQuest2",        Level = 2, NPC = Vector3.new(-5035, 29, 4324),   Spawn = Vector3.new(-4980, 29, 4324)},
+    ["Warden"]               = {Region = 1, Min = 220,  Quest = "ImpelQuest",          Level = 1, NPC = Vector3.new(5191, 4, 692),      Spawn = Vector3.new(5232, 4, 745)},
+    ["Chief Warden"]         = {Region = 1, Min = 230,  Quest = "ImpelQuest",          Level = 2, NPC = Vector3.new(5191, 4, 692),      Spawn = Vector3.new(5232, 4, 745)},
+    ["Swan"]                 = {Region = 1, Min = 240,  Quest = "ImpelQuest",          Level = 3, NPC = Vector3.new(5191, 4, 692),      Spawn = Vector3.new(5232, 4, 745)},
+    ["Magma Admiral"]        = {Region = 1, Min = 350,  Quest = "MagmaQuest",          Level = 3, NPC = Vector3.new(-5316, 12, 8517),   Spawn = Vector3.new(-5530, 12, 8517)},
+    ["Fishman Lord"]         = {Region = 1, Min = 425,  Quest = "FishmanQuest",        Level = 3, NPC = Vector3.new(61123, 19, 1569),   Spawn = Vector3.new(61350, 32, 1110)},
+    ["Wysper"]               = {Region = 1, Min = 500,  Quest = "SkyExp1Quest",        Level = 3, NPC = Vector3.new(-7861, 5545, -380), Spawn = Vector3.new(-7925, 5545, -636)},
+    ["Thunder God"]          = {Region = 1, Min = 575,  Quest = "SkyExp2Quest",        Level = 3, NPC = Vector3.new(-7903, 5636, -1412),Spawn = Vector3.new(-7917, 5616, -2277)},
+    ["Cyborg"]               = {Region = 1, Min = 675,  Quest = "FountainQuest",       Level = 3, NPC = Vector3.new(5255, 39, 4050),    Spawn = Vector3.new(6130, 70, 3980)},
     -- Sea 2
-    ["Diamond"]              = {Region = 2, Min = 750,  Quest = "Area1Quest",          Level = 3, NPC = Vector3.new(-427, 73, 1835)},
-    ["Jeremy"]               = {Region = 2, Min = 850,  Quest = "Area2Quest",          Level = 3, NPC = Vector3.new(635, 73, 917)},
-    ["Fajita"]               = {Region = 2, Min = 925,  Quest = "MarineQuest3",        Level = 3, NPC = Vector3.new(-2440, 73, -3217)},
-    ["Smoke Admiral"]        = {Region = 2, Min = 1150, Quest = "IceSideQuest",        Level = 3, NPC = Vector3.new(-6061, 15, -4902)},
-    ["Awakened Ice Admiral"] = {Region = 2, Min = 1400, Quest = "FrostQuest",          Level = 3, NPC = Vector3.new(5668, 28, -6484)},
-    ["Tide Keeper"]          = {Region = 2, Min = 1475, Quest = "ForgottenQuest",      Level = 3, NPC = Vector3.new(-3054, 236, -10147)},
+    ["Diamond"]              = {Region = 2, Min = 750,  Quest = "Area1Quest",          Level = 3, NPC = Vector3.new(-427, 73, 1835),    Spawn = Vector3.new(-1736, 198, 13)},
+    ["Jeremy"]               = {Region = 2, Min = 850,  Quest = "Area2Quest",          Level = 3, NPC = Vector3.new(635, 73, 917),      Spawn = Vector3.new(2316, 449, 787)},
+    ["Fajita"]               = {Region = 2, Min = 925,  Quest = "MarineQuest3",        Level = 3, NPC = Vector3.new(-2440, 73, -3217),  Spawn = Vector3.new(-2085, 73, -3320)},
+    ["Smoke Admiral"]        = {Region = 2, Min = 1150, Quest = "IceSideQuest",        Level = 3, NPC = Vector3.new(-6061, 15, -4902),  Spawn = Vector3.new(-5430, 15, -5297)},
+    ["Awakened Ice Admiral"] = {Region = 2, Min = 1400, Quest = "FrostQuest",          Level = 3, NPC = Vector3.new(5668, 28, -6484),   Spawn = Vector3.new(6473, 297, -6944)},
+    ["Tide Keeper"]          = {Region = 2, Min = 1475, Quest = "ForgottenQuest",      Level = 3, NPC = Vector3.new(-3054, 236, -10147),Spawn = Vector3.new(-3795, 123, -11497)},
     -- Sea 3
-    ["Stone"]                = {Region = 3, Min = 1550, Quest = "PiratePortQuest",     Level = 3, NPC = Vector3.new(-290, 44, 5580)},
-    ["Island Empress"]       = {Region = 3, Min = 1675, Quest = "AmazonQuest2",        Level = 3, NPC = Vector3.new(5446, 602, 751)},
-    ["Kilo Admiral"]         = {Region = 3, Min = 1750, Quest = "MarineTreeIsland",    Level = 3, NPC = Vector3.new(2180, 29, -6737)},
-    ["Captain Elephant"]     = {Region = 3, Min = 1875, Quest = "DeepForestIsland",    Level = 3, NPC = Vector3.new(-13232, 332, -7626)},
-    ["Beautiful Pirate"]     = {Region = 3, Min = 1950, Quest = "DeepForestIsland2",   Level = 3, NPC = Vector3.new(-12682, 332, -7202)},
-    ["Cake Queen"]           = {Region = 3, Min = 2175, Quest = "IceCreamIslandQuest", Level = 3, NPC = Vector3.new(-819, 65, -10965)},
+    ["Stone"]                = {Region = 3, Min = 1550, Quest = "PiratePortQuest",     Level = 3, NPC = Vector3.new(-290, 44, 5580),    Spawn = Vector3.new(-1049, 40, 6791)},
+    ["Island Empress"]       = {Region = 3, Min = 1675, Quest = "AmazonQuest2",        Level = 3, NPC = Vector3.new(5446, 602, 751),    Spawn = Vector3.new(5713, 601, 202)},
+    ["Kilo Admiral"]         = {Region = 3, Min = 1750, Quest = "MarineTreeIsland",    Level = 3, NPC = Vector3.new(2180, 29, -6737),   Spawn = Vector3.new(2889, 424, -7233)},
+    ["Captain Elephant"]     = {Region = 3, Min = 1875, Quest = "DeepForestIsland",    Level = 3, NPC = Vector3.new(-13232, 332, -7626),Spawn = Vector3.new(-13393, 319, -8423)},
+    ["Beautiful Pirate"]     = {Region = 3, Min = 1950, Quest = "DeepForestIsland2",   Level = 3, NPC = Vector3.new(-12682, 332, -7202),Spawn = Vector3.new(5312, 22, -135)},
+    ["Cake Queen"]           = {Region = 3, Min = 2175, Quest = "IceCreamIslandQuest", Level = 3, NPC = Vector3.new(-819, 65, -10965),  Spawn = Vector3.new(-710, 381, -11010)},
 }
 
 local function findBossQuest(bossName)
@@ -1204,6 +1231,7 @@ addToggle(tabMain, "Auto Dodge Skills (Safe Orbit)", "AutoDodge")
 addToggle(tabMain, "View Cam Lock While Farming", "AutoCamAim")
 addToggle(tabMain, "Auto Farm Level (Lv.1 -> Max)", "AutoFarmLevel")
 addToggle(tabMain, "Kill Island Boss First (When Spawned)", "AutoBossFirst")
+addToggle(tabMain, "Boss Farm Only (All Map Bosses + Quest + Hop)", "AutoBossOnly")
 addToggle(tabMain, "Fast Attack (Client M1/Skill)", "FastAttack")
 addToggle(tabMain, "Auto Quest (Accept & Turn-in)", "AutoQuest")
 addToggle(tabMain, "Bring Mobs (AoE Pull)", "BringMobs")
@@ -2723,6 +2751,92 @@ task.spawn(function()
                 return
             end
 
+            if Config.AutoBossOnly and not snipingMapFruit then
+                worked = true
+                local targetBoss, targetBQ, targetName = nil, nil, nil
+                local enemies = workspace:FindFirstChild("Enemies")
+                if enemies then
+                    for _, e in ipairs(enemies:GetChildren()) do
+                        local bq = findBossQuest(e.Name)
+                        if bq and bq.Region == detectedRegion then
+                            local eHrp = e:FindFirstChild("HumanoidRootPart")
+                            local eHum = e:FindFirstChildOfClass("Humanoid")
+                            if eHrp and eHum and eHum.Health > 0 then
+                                local canQuest = lvl >= bq.Min
+                                if not targetBoss or (canQuest and (not targetBQ or bq.Min > targetBQ.Min)) then
+                                    targetBoss = e
+                                    targetBQ = bq
+                                    targetName = e.Name
+                                end
+                            end
+                        end
+                    end
+                end
+                if not targetBoss then
+                    for bName, bq in pairs(BOSS_QUESTS) do
+                        if bq.Region == detectedRegion then
+                            local repBoss = ReplicatedStorage:FindFirstChild(bName)
+                            if repBoss then
+                                local canQuest = lvl >= bq.Min
+                                if not targetName or (canQuest and (not targetBQ or bq.Min > targetBQ.Min)) then
+                                    targetBQ = bq
+                                    targetName = bName
+                                end
+                            end
+                        end
+                    end
+                end
+
+                if targetBQ and targetName then
+                    bossHopWaitingSince = nil
+                    if Config.AutoQuest and lvl >= targetBQ.Min then
+                        local bKey = targetBQ.Quest .. "_" .. tostring(targetBQ.Level)
+                        local vis = isQuestWindowVisible()
+                        local recentlyTried = (lastBossQuestTryKey == bKey and (os.clock() - (lastBossQuestTryAt or 0)) < 6)
+                        if (not vis or acceptedQuestKey ~= bKey) and not recentlyTried then
+                            if vis then
+                                pcall(function() CommF_:InvokeServer("AbandonQuest") end)
+                                acceptedQuestKey = nil
+                                task.wait(0.2)
+                            end
+                            local _, hrp = getChar()
+                            if enterPortalIfNeeded(targetBQ.NPC) then statusText = "Entering Portal..."; return end
+                            if hrp and (hrp.Position - targetBQ.NPC).Magnitude > 14 then
+                                statusText = string.format("Boss Quest NPC: %s (%dm)", targetName, math.floor((hrp.Position - targetBQ.NPC).Magnitude))
+                                tweenTo(CFrame.new(targetBQ.NPC + Vector3.new(0, 4, 0)))
+                                return
+                            end
+                            stopTween()
+                            lastBossQuestTryKey = bKey
+                            lastBossQuestTryAt = os.clock()
+                            local okQ, resQ = pcall(function() return CommF_:InvokeServer("StartQuest", targetBQ.Quest, targetBQ.Level) end)
+                            if okQ and resQ ~= false then acceptedQuestKey = bKey end
+                            task.wait(0.25)
+                        end
+                    end
+
+                    local flyPos = (targetBoss and targetBoss:FindFirstChild("HumanoidRootPart")) and targetBoss.HumanoidRootPart.Position or targetBQ.Spawn
+                    if enterPortalIfNeeded(flyPos) then statusText = "Entering Portal..."; return end
+                    local bHover = ensureClearHoverPos(flyPos + Vector3.new(0, Config.FarmHeight, 0))
+                    local atBoss = tweenTo(CFrame.new(bHover))
+                    if atBoss and targetBoss then
+                        statusText = "Boss Farm: " .. targetName
+                        attackTarget(targetBoss)
+                    else
+                        statusText = "Moving to Boss: " .. targetName
+                    end
+                else
+                    bossHopWaitingSince = bossHopWaitingSince or os.clock()
+                    local remHop = math.max(0, math.ceil(4 - (os.clock() - bossHopWaitingSince)))
+                    statusText = string.format("Boss Farm: None left, hopping in %ds...", remHop)
+                    if (os.clock() - bossHopWaitingSince) >= 4 then
+                        bossHopWaitingSince = nil
+                        serverHop(Config.MinServerPlayers)
+                    end
+                end
+                return
+            end
+
             if Config.AutoFarmLevel and not snipingMapFruit then
                 worked = true
                 if lvl >= Config.MaxLevel then
@@ -2749,28 +2863,31 @@ task.spawn(function()
                                 if bq and lvl >= bq.Min then
                                     local bKey = bq.Quest .. "_" .. tostring(bq.Level)
                                     local vis = isQuestWindowVisible()
-                                    if not vis or acceptedQuestKey ~= bKey then
+                                    local recentlyTried = (lastBossQuestTryKey == bKey and (os.clock() - (lastBossQuestTryAt or 0)) < 6)
+                                    if (not vis or acceptedQuestKey ~= bKey) and not recentlyTried then
                                         if vis then
                                             pcall(function() CommF_:InvokeServer("AbandonQuest") end)
                                             acceptedQuestKey = nil
                                             task.wait(0.2)
                                         end
                                         local _, hrp = getChar()
-                                        if enterPortalIfNeeded(bq.NPC) then return end
+                                        if enterPortalIfNeeded(bq.NPC) then statusText = "Entering Portal..."; return end
                                         if hrp and (hrp.Position - bq.NPC).Magnitude > 14 then
                                             statusText = string.format("Boss Quest NPC: %s (%dm)", boss.Name, math.floor((hrp.Position - bq.NPC).Magnitude))
                                             tweenTo(CFrame.new(bq.NPC + Vector3.new(0, 4, 0)))
                                             return
                                         end
                                         stopTween()
-                                        local okQ = pcall(function() return CommF_:InvokeServer("StartQuest", bq.Quest, bq.Level) end)
-                                        if okQ then acceptedQuestKey = bKey end
+                                        lastBossQuestTryKey = bKey
+                                        lastBossQuestTryAt = os.clock()
+                                        local okQ, resQ = pcall(function() return CommF_:InvokeServer("StartQuest", bq.Quest, bq.Level) end)
+                                        if okQ and resQ ~= false then acceptedQuestKey = bKey end
                                         task.wait(0.25)
                                     end
                                 end
                             end
                             local bHrp = boss.HumanoidRootPart
-                            if enterPortalIfNeeded(bHrp.Position) then return end
+                            if enterPortalIfNeeded(bHrp.Position) then statusText = "Entering Portal..."; return end
                             local bHover = ensureClearHoverPos(bHrp.Position + Vector3.new(0, Config.FarmHeight, 0))
                             local atBoss = tweenTo(CFrame.new(bHover))
                             if atBoss then
@@ -2786,26 +2903,29 @@ task.spawn(function()
                     if Config.AutoQuest then
                         local qKey = bestQ.Quest .. "_" .. tostring(bestQ.Level)
                         local vis = isQuestWindowVisible()
-                        if not vis or acceptedQuestKey ~= qKey then
+                        local recentlyTried = (lastNormalQuestTryKey == qKey and (os.clock() - (lastNormalQuestTryAt or 0)) < 6)
+                        if (not vis or acceptedQuestKey ~= qKey) and not recentlyTried then
                             if vis then
                                 pcall(function() CommF_:InvokeServer("AbandonQuest") end)
                                 acceptedQuestKey = nil
                                 task.wait(0.2)
                             end
                             local _, hrp = getChar()
-                            if enterPortalIfNeeded(bestQ.NPC) then return end
+                            if enterPortalIfNeeded(bestQ.NPC) then statusText = "Entering Portal..."; return end
                             if hrp and (hrp.Position - bestQ.NPC).Magnitude > 14 then
                                 statusText = string.format("Quest NPC: %s (%dm)", bestQ.Mob, math.floor((hrp.Position - bestQ.NPC).Magnitude))
                                 tweenTo(CFrame.new(bestQ.NPC + Vector3.new(0, 4, 0)))
                                 return
                             end
                             stopTween()
-                            local okQ = pcall(function() return CommF_:InvokeServer("StartQuest", bestQ.Quest, bestQ.Level) end)
-                            if okQ then acceptedQuestKey = qKey end
+                            lastNormalQuestTryKey = qKey
+                            lastNormalQuestTryAt = os.clock()
+                            local okQ, resQ = pcall(function() return CommF_:InvokeServer("StartQuest", bestQ.Quest, bestQ.Level) end)
+                            if okQ and resQ ~= false then acceptedQuestKey = qKey end
                             task.wait(0.25)
                         end
                     end
-                    if enterPortalIfNeeded(liveSpawn) then return end
+                    if enterPortalIfNeeded(liveSpawn) then statusText = "Entering Portal..."; return end
 
                     local e = findNearestEnemy(bestQ.Mob)
                     local surfaceFinish = e and shouldUseFruitFinish(e)
@@ -2822,7 +2942,8 @@ task.spawn(function()
                             dodgeOff = Vector3.new(0, 28, 0)
                         end
                     end
-                    local safeMobPos = getSafeGroundPos(liveSpawn)
+                    local farmAnchor = (bestQ.Quest == "PrisonerQuest") and Vector3.new(5285, 8, 455) or liveSpawn
+                    local safeMobPos = getSafeGroundPos(farmAnchor)
                     local hoverPos = ensureClearHoverPos(safeMobPos + Vector3.new(0, Config.FarmHeight, 0) + dodgeOff)
                     local atSpot = tweenTo(CFrame.new(hoverPos))
                     if atSpot then
