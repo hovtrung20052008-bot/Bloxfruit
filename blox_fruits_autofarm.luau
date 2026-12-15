@@ -825,8 +825,9 @@ local BOSS_QUESTS = {
     ["Swan"]                 = {Region = 1, Min = 240,  Quest = "ImpelQuest",          Level = 3, NPC = Vector3.new(5191, 4, 692),      Spawn = Vector3.new(5232, 4, 745)},
     ["Magma Admiral"]        = {Region = 1, Min = 350,  Quest = "MagmaQuest",          Level = 3, NPC = Vector3.new(-5316, 12, 8517),   Spawn = Vector3.new(-5530, 12, 8517)},
     ["Fishman Lord"]         = {Region = 1, Min = 425,  Quest = "FishmanQuest",        Level = 3, NPC = Vector3.new(61123, 19, 1569),   Spawn = Vector3.new(61350, 32, 1110)},
-    ["Wysper"]               = {Region = 1, Min = 500,  Quest = "SkyExp1Quest",        Level = 3, NPC = Vector3.new(-7861, 5545, -380), Spawn = Vector3.new(-7925, 5545, -636)},
-    ["Thunder God"]          = {Region = 1, Min = 575,  Quest = "SkyExp2Quest",        Level = 3, NPC = Vector3.new(-7903, 5636, -1412),Spawn = Vector3.new(-7917, 5616, -2277)},
+    ["Wysper"]               = {Region = 1, Min = 500,  Quest = "SkyExp1Quest",        Level = 3, NPC = Vector3.new(-5949, 5468, 2087), Spawn = Vector3.new(-6040, 5468, 1734)},
+    ["Thunder God"]          = {Region = 1, Min = 575,  Quest = "SkyExp2Quest",        Level = 3, NPC = Vector3.new(-7903, 5636, -1412),Spawn = Vector3.new(-7125, 5596, 112)},
+    ["Lightning God"]        = {Region = 1, Min = 575,  Quest = "SkyExp2Quest",        Level = 3, NPC = Vector3.new(-7903, 5636, -1412),Spawn = Vector3.new(-7125, 5596, 112)},
     ["Cyborg"]               = {Region = 1, Min = 675,  Quest = "FountainQuest",       Level = 3, NPC = Vector3.new(5255, 39, 4050),    Spawn = Vector3.new(6130, 70, 3980)},
     -- Sea 2
     ["Diamond"]              = {Region = 2, Min = 750,  Quest = "Area1Quest",          Level = 3, NPC = Vector3.new(-427, 73, 1835),    Spawn = Vector3.new(-1736, 198, 13)},
@@ -3138,8 +3139,8 @@ task.spawn(function()
                     end
                 end
                 if bestQ then
-                    if bestQ.Quest == "SkyExp1Quest" and bestQ.Level == 1 then
-                        bestQ.NPC = Vector3.new(-4309, 1086, -556)
+                    if bestQ.Quest == "SkyExp1Quest" then
+                        bestQ.NPC = (bestQ.Level == 1) and Vector3.new(-4309, 1086, -556) or Vector3.new(-5949, 5468, 2087)
                     end
                     local liveSpawn = getLiveSpawnPos(bestQ.Mob, bestQ.Spawn)
 
