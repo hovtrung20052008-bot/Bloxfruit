@@ -252,21 +252,51 @@ local function warpThroughPortal(pPos, portalPart, label)
     return true
 end
 
+local function findUnderwaterPortalPart(insideUnderwater)
+    local map = workspace:FindFirstChild("Map")
+    if not map then return nil end
+    local ts = map:FindFirstChild("TeleportSpawn")
+    if ts then
+        local named = insideUnderwater and (ts:FindFirstChild("Exit") or ts:FindFirstChild("EntrancePoint")) or ts:FindFirstChild("Entrance")
+        if named then
+            if named:IsA("BasePart") then return named end
+            local tt = named:FindFirstChildWhichIsA("TouchTransmitter", true)
+            if tt and tt.Parent and tt.Parent:IsA("BasePart") then return tt.Parent end
+        end
+        for _, d in ipairs(ts:GetDescendants()) do
+            if d:IsA("TouchTransmitter") and d.Parent and d.Parent:IsA("BasePart") then
+                local x = d.Parent.Position.X
+                if (insideUnderwater and x > 50000) or (not insideUnderwater and x < 50000) then
+                    return d.Parent
+                end
+            end
+        end
+    end
+    return nil
+end
+
 local function enterPortalIfNeeded(targetPos)
     if detectedRegion ~= 1 then return false end
     local _, hrp = getChar()
     if not hrp then return false end
-    -- Upper Skylands (Y > 4000): fly straight to destination with transit noclip (bypasses secret door cleanly)
     -- Underwater City entrance (Whirlpool)
     if targetPos.X > 50000 and hrp.Position.X < 50000 then
-        local tpEnt = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("TeleportSpawn") and workspace.Map.TeleportSpawn:FindFirstChild("Entrance")
-        local pPos = (tpEnt and tpEnt:IsA("BasePart") and tpEnt.Position) or Vector3.new(4050, -2, -1814)
+        pcall(function() CommF_:InvokeServer("requestEntrance", Vector3.new(61163.85, 11.68, 1819.78)) end)
+        task.wait(0.35)
+        local _, h2 = getChar()
+        if h2 and h2.Position.X > 50000 then return true end
+        local tpEnt = findUnderwaterPortalPart(false)
+        local pPos = (tpEnt and tpEnt.Position) or Vector3.new(4050, -2, -1814)
         return warpThroughPortal(pPos, tpEnt, "Entering Underwater Portal...")
     end
     -- Exit Underwater City
     if hrp.Position.X > 50000 and targetPos.X < 50000 then
-        local tpExit = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("TeleportSpawn") and workspace.Map.TeleportSpawn:FindFirstChild("EntrancePoint")
-        local pPos = (tpExit and tpExit:IsA("BasePart") and tpExit.Position) or Vector3.new(61164, 12, 1820)
+        pcall(function() CommF_:InvokeServer("requestEntrance", Vector3.new(3864.69, 6.74, -1926.21)) end)
+        task.wait(0.35)
+        local _, h2 = getChar()
+        if h2 and h2.Position.X < 50000 then return true end
+        local tpExit = findUnderwaterPortalPart(true)
+        local pPos = (tpExit and tpExit.Position) or Vector3.new(61164, 12, 1820)
         return warpThroughPortal(pPos, tpExit, "Exiting Underwater Portal...")
     end
     return false
