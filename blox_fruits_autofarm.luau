@@ -306,12 +306,14 @@ local function setFlightState(flying)
 end
 
 local ensureClearHoverPos
+local lastGoalPos = nil
 stopTween = function()
     if activeTween then
         pcall(function() activeTween:Cancel() end)
         activeTween = nil
     end
     lastTweenPos = nil
+    lastGoalPos = nil
     steadyHoverPos = nil
     local _, hrp = getChar()
     if hrp then
@@ -349,6 +351,7 @@ tweenTo = function(cf)
             activeTween = nil
         end
         lastTweenPos = nil
+        lastGoalPos = nil
         steadyHoverPos = targetPos
         setFlightState(false)
         if char then
@@ -367,23 +370,7 @@ tweenTo = function(cf)
     steadyHoverPos = nil
     setFlightState(true)
 
-    -- Obstacle avoidance: if a wall/building is directly ahead and we're below clear sky, fly over it
-    local flightTarget = targetPos
-    if d > 45 and hrp.Position.X < 50000 and hrp.Position.Y < targetPos.Y + 65 then
-        local params = RaycastParams.new()
-        params.FilterType = Enum.RaycastFilterType.Exclude
-        local ignore = {char}
-        if workspace:FindFirstChild("Enemies") then table.insert(ignore, workspace.Enemies) end
-        params.FilterDescendantsInstances = ignore
-        local dir = (targetPos - hrp.Position).Unit * math.min(d - 10, 55)
-        local hit = workspace:Raycast(hrp.Position, dir, params)
-        if hit and hit.Instance and hit.Instance.CanCollide then
-            local safeY = math.max(hrp.Position.Y, targetPos.Y) + 75
-            flightTarget = Vector3.new(hrp.Position.X, safeY, hrp.Position.Z):Lerp(Vector3.new(targetPos.X, safeY, targetPos.Z), 0.25)
-        end
-    end
-
-    if activeTween and activeTween.PlaybackState == Enum.PlaybackState.Playing and lastTweenPos and (lastTweenPos - flightTarget).Magnitude < 16 then
+    if activeTween and activeTween.PlaybackState == Enum.PlaybackState.Playing and lastGoalPos and (lastGoalPos - targetPos).Magnitude < 16 then
         -- Watchdog: if stuck in flight for >2.5s without moving, pop up over obstacle and reset tween
         if lastFlightCheckPos and (hrp.Position - lastFlightCheckPos).Magnitude < 2.5 then
             if os.clock() - (lastFlightMoveTime or os.clock()) > 2.5 then
@@ -399,11 +386,29 @@ tweenTo = function(cf)
         end
         return false
     end
+
+    -- Obstacle avoidance: compute flight waypoint once per tween so activeTween never cancels itself mid-flight
+    local flightTarget = targetPos
+    if d > 45 and hrp.Position.X < 50000 and hrp.Position.Y < targetPos.Y + 65 then
+        local params = RaycastParams.new()
+        params.FilterType = Enum.RaycastFilterType.Exclude
+        local ignore = {char}
+        if workspace:FindFirstChild("Enemies") then table.insert(ignore, workspace.Enemies) end
+        params.FilterDescendantsInstances = ignore
+        local dir = (targetPos - hrp.Position).Unit * math.min(d - 10, 55)
+        local hit = workspace:Raycast(hrp.Position, dir, params)
+        if hit and hit.Instance and hit.Instance.CanCollide then
+            local safeY = math.max(hrp.Position.Y, targetPos.Y) + 75
+            flightTarget = Vector3.new(hrp.Position.X, safeY, hrp.Position.Z):Lerp(Vector3.new(targetPos.X, safeY, targetPos.Z), 0.35)
+        end
+    end
+
     lastFlightCheckPos = hrp.Position
     lastFlightMoveTime = os.clock()
     local fDist = (hrp.Position - flightTarget).Magnitude
     local dur = math.max(0.05, fDist / Config.TweenSpeed)
     if activeTween then pcall(function() activeTween:Cancel() end) end
+    lastGoalPos = targetPos
     lastTweenPos = flightTarget
     activeTween = TweenService:Create(hrp, TweenInfo.new(dur, Enum.EasingStyle.Linear), {CFrame = CFrame.new(flightTarget)})
     activeTween:Play()
