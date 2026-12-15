@@ -201,7 +201,7 @@ end
 local function getLiveSpawnPos(mobName, fallbackPos)
     -- Use open outdoor courtyard spot for Prison so character & brought mobs stay outside cell walls
     if mobName == "Prisoner" or mobName == "Dangerous Prisoner" then
-        return Vector3.new(5250, 6, 540)
+        return Vector3.new(5150, 4, 474)
     end
     local wo = workspace:FindFirstChild("_WorldOrigin")
     local es = wo and wo:FindFirstChild("EnemySpawns")
