@@ -197,7 +197,10 @@ local function getChar()
     return char, hrp, hum
 end
 
+local isFlying = false
 local function setFlightState(flying)
+    if isFlying == flying then return end
+    isFlying = flying
     local char, hrp, hum = getChar()
     if not hrp then return end
     local bv = hrp:FindFirstChild("BloxHubAntiGrav")
@@ -255,11 +258,10 @@ local function tweenTo(cf)
     local uprightCF = CFrame.new(targetPos)
     local d = (hrp.Position - targetPos).Magnitude
 
-    if os.clock() - lastStreamReq >= 0.8 then
+    if os.clock() - lastStreamReq >= 2.0 then
         lastStreamReq = os.clock()
         task.spawn(function()
             pcall(function() LocalPlayer:RequestStreamAroundAsync(targetPos) end)
-            pcall(function() LocalPlayer:RequestStreamAroundAsync(hrp.Position) end)
         end)
     end
 
@@ -1344,7 +1346,7 @@ end))
 task.spawn(function()
     while alive do
         local worked = false
-        pcall(function()
+        local okLoop, errLoop = pcall(function()
             local lvl = getDataVal("Level", 1)
 
             if Config.AutoStats then
@@ -1530,6 +1532,10 @@ task.spawn(function()
                 end
             end
         end)
+        if not okLoop then
+            warn("[AutoFarm]", errLoop)
+            statusText = "Err: " .. tostring(errLoop)
+        end
         task.wait(worked and (Config.FastAttack and 0.02 or 0.12) or 0.25)
     end
 end)
