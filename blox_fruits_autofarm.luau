@@ -1562,7 +1562,7 @@ Instance.new("UICorner", shopGoalLbl).CornerRadius = UDim.new(0, 6)
 local SHOP_CATALOG = {
     Melee = {
         ["Dark Step"]       = {Sea = 1, MinLv = 1,    Beli = 150000,  Frags = 0,    Pos = Vector3.new(-1179, 14, 3832),     NpcName = "Dark Step Teacher",     Args = {"BuyBlackLeg"},       Guide = "Sea 1 Pirate Village | 150k Beli -> Dark Step Teacher"},
-        ["Electric"]        = {Sea = 1, MinLv = 1,    Beli = 500000,  Frags = 0,    Pos = Vector3.new(-4629, 12, -356),     NpcName = "Mad Scientist",         Args = {"BuyElectro"},        Guide = "Sea 1 Skylands | 500k Beli -> Mad Scientist"},
+        ["Electric"]        = {Sea = 1, MinLv = 1,    Beli = 500000,  Frags = 0,    Pos = Vector3.new(-4629, 12, -356),     NpcName = "Mad Scientist",         Args = {"BuyElectro"},        QuestType = "LightningBolt", Guide = "Sea 1 Skylands | Talk to Mad Scientist -> Break Storm Cloud for Lightning Bolt -> 500k Beli"},
         ["Water Kung Fu"]   = {Sea = 1, MinLv = 1,    Beli = 750000,  Frags = 0,    Pos = Vector3.new(61569, 18, 1020),     NpcName = "Water Kung-Fu Teacher", Args = {"BuyFishmanKarate"},  Guide = "Sea 1 Underwater City | 750k Beli -> Water Kung-Fu Teacher"},
         ["Dragon Breath"]   = {Sea = 2, MinLv = 700,  Beli = 0,       Frags = 1500, Pos = Vector3.new(708, 185, 650),       NpcName = "Sabi",                  Args = {"BlackbeardReward", "DragonClaw", "2"}, Guide = "Sea 2 Kingdom of Rose | 1.5k Frags -> Sabi"},
         ["Superhuman"]      = {Sea = 2, MinLv = 700,  Beli = 3000000, Frags = 0,    Pos = Vector3.new(1375, 247, -5187),    NpcName = "Martial Arts Master",   Args = {"BuySuperhuman"},     PreStyles = {"Dark Step", "Electric", "Water Kung Fu", "Dragon Breath"}, PreMastery = 300, Guide = "Sea 2 Snow Mountain | 3M Beli + 300 Mastery on 4 Sea1/2 Styles"},
@@ -1867,6 +1867,89 @@ local function evaluateShopStep(category, itemName, entry, goal)
         local okChk, chkRes = pcall(function() return CommF_:InvokeServer(entry.Args[1], true) end)
         if okChk and (chkRes == 1 or chkRes == 2) then
             if goal then goal.QuestDone = true end
+        elseif entry.QuestType == "LightningBolt" then
+            local bolt = findOwnedToolByName("Lightning Bolt") or getInventoryItemInfo("Lightning Bolt")
+            if bolt then
+                return false, "Returning Lightning Bolt to Mad Scientist", function()
+                    if goal then goal.QuestDone = true end
+                end
+            end
+            return false, "Quest: Searching Lower Skylands for Storm Cloud / Lightning Bolt", function()
+                stopShopGoalHelpers(goal)
+                isShopping = true
+                -- 1) Talk to Mad Scientist once to start/check the fetch quest
+                if not goal.StartedElectricTalk then
+                    goal.StartedElectricTalk = true
+                    local dl = os.clock() + 30
+                    while alive and os.clock() < dl do
+                        local _, hrp = getChar()
+                        local dest = entry.Pos
+                        local npcs = workspace:FindFirstChild("NPCs")
+                        local npc = npcs and npcs:FindFirstChild("Mad Scientist")
+                        if npc and npc:FindFirstChild("HumanoidRootPart") then dest = npc.HumanoidRootPart.Position end
+                        if not hrp or (hrp.Position - dest).Magnitude <= 10 then break end
+                        tweenTo(CFrame.new(dest + Vector3.new(0, 3, 0)))
+                        task.wait(0.12)
+                    end
+                    stopTween()
+                    local okB, resB = pcall(function() return CommF_:InvokeServer("BuyElectro") end)
+                    if okB and (resB == 1 or resB == 2 or resB == true or findOwnedToolByName("Electric")) then
+                        isShopping = false
+                        goal.QuestDone = true
+                        return
+                    end
+                end
+                -- 2) Patrol Lower Skylands edges (Y < 3000) for Storm Cloud / Lightning Bolt
+                local skyPatrol = {
+                    Vector3.new(-4629, 45, -356),
+                    Vector3.new(-4970, 730, -2622),
+                    Vector3.new(-5222, 310, -1069),
+                    Vector3.new(-4309, 1100, -556),
+                    Vector3.new(-5284, 520, -222),
+                }
+                for _, wp in ipairs(skyPatrol) do
+                    if not alive or activeShopGoal ~= goal then break end
+                    tweenTo(CFrame.new(wp))
+                    local foundBolt, foundPart = nil, nil
+                    for _, obj in ipairs(workspace:GetDescendants()) do
+                        local n = string.lower(obj.Name)
+                        if (string.find(n, "lightning", 1, true) or string.find(n, "storm", 1, true)) and (obj:IsA("BasePart") or obj:IsA("Model")) then
+                            local p = obj:IsA("BasePart") and obj or (obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart"))
+                            if p and p.Position.Y < 3000 then
+                                foundBolt, foundPart = obj, p
+                                break
+                            end
+                        end
+                    end
+                    if foundBolt and foundPart then
+                        local dlB = os.clock() + 20
+                        while alive and os.clock() < dlB and foundBolt.Parent do
+                            local _, hrp = getChar()
+                            if not hrp then break end
+                            if (hrp.Position - foundPart.Position).Magnitude <= 12 then
+                                stopTween()
+                                hrp.CFrame = foundPart.CFrame
+                                if firetouchinterest then pcall(function() firetouchinterest(hrp, foundPart, 0); task.wait(0.05); firetouchinterest(hrp, foundPart, 1) end) end
+                                local pp = foundBolt:FindFirstChildOfClass("ProximityPrompt", true)
+                                if pp and type(fireproximityprompt) == "function" then pcall(fireproximityprompt, pp) end
+                                local hum = foundBolt:FindFirstChildOfClass("Humanoid")
+                                if hum and hum.Health > 0 then attackTarget(foundBolt) end
+                                task.wait(0.15)
+                            else
+                                tweenTo(CFrame.new(foundPart.Position + Vector3.new(0, 4, 0)))
+                                task.wait(0.1)
+                            end
+                            if findOwnedToolByName("Lightning Bolt") or getInventoryItemInfo("Lightning Bolt") then
+                                goal.QuestDone = true
+                                break
+                            end
+                        end
+                        if goal.QuestDone then break end
+                    end
+                    task.wait(0.3)
+                end
+                isShopping = false
+            end
         elseif entry.QuestType == "LibraryKey" then
             local keyTool = findOwnedToolByName("Library Key")
             if keyTool then
@@ -2093,6 +2176,7 @@ local function getMissingRequirementsList(category, itemName)
         local okChk, chkRes = pcall(function() return CommF_:InvokeServer(entry.Args[1], true) end)
         if not (okChk and (chkRes == 1 or chkRes == 2)) then
             local qLabel = ({
+                LightningBolt = "Lightning Bolt (Skylands Storm Cloud)",
                 LibraryKey = "Library Key (Awakened Ice Admiral)",
                 WaterKey = "Water Key (Tide Keeper)",
                 ElectricClawRun = "30s Mansion Speedrun Quest",
