@@ -632,6 +632,11 @@ local function attackTarget(mob)
             pcall(function()
                 RegisterAttack:FireServer(0)
                 RegisterHit:FireServer(hits[1][2], hits)
+                -- Also dispatch per-target hit for each extra enemy in range (ensures AoE even if server caps multi-hit)
+                local cap = math.min(#hits, 8)
+                for i = 2, cap do
+                    RegisterHit:FireServer(hits[i][2], {hits[i]})
+                end
             end)
         end
     end
