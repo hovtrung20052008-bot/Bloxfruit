@@ -1834,15 +1834,28 @@ task.spawn(function()
                 if foundFruitObj and foundHandle and hrp then
                     snipingMapFruit = true
                     statusText = "Sniping Map Fruit: " .. foundFruitObj.Name
-                    local arrived = tweenTo(foundHandle.CFrame)
-                    if arrived or (hrp.Position - foundHandle.Position).Magnitude <= 20 then
+                    local dist = (hrp.Position - foundHandle.Position).Magnitude
+                    if dist > 20 then
+                        tweenTo(foundHandle.CFrame)
+                    else
+                        stopTween()
+                        hrp.Anchored = false
+                        hrp.CFrame = foundHandle.CFrame
                         if firetouchinterest then
                             pcall(function()
                                 firetouchinterest(hrp, foundHandle, 0)
+                                task.wait(0.05)
                                 firetouchinterest(hrp, foundHandle, 1)
                             end)
                         end
-                        notify("Fruit Sniper", "Collected " .. foundFruitObj.Name .. " from map!")
+                        local pp = foundFruitObj:FindFirstChildOfClass("ProximityPrompt", true)
+                        if pp and type(fireproximityprompt) == "function" then
+                            pcall(fireproximityprompt, pp)
+                        end
+                        task.wait(0.25)
+                        if not foundFruitObj.Parent or foundFruitObj.Parent == LocalPlayer.Backpack or foundFruitObj.Parent == LocalPlayer.Character then
+                            notify("Fruit Sniper", "Collected " .. foundFruitObj.Name .. " from map!")
+                        end
                     end
                 else
                     snipingMapFruit = false
