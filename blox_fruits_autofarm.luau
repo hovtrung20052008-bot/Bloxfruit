@@ -1466,7 +1466,7 @@ end
 
 addSection(tabStatsShop, "Shop (Requirement Check, Auto-Fulfill & Buy)")
 local shopGoalLbl = Instance.new("TextLabel")
-shopGoalLbl.Size = UDim2.new(1, 0, 0, 62)
+shopGoalLbl.Size = UDim2.new(1, 0, 0, 78)
 shopGoalLbl.BackgroundColor3 = Color3.fromRGB(26, 29, 37)
 shopGoalLbl.Font = Enum.Font.Code
 shopGoalLbl.TextSize = 11
@@ -1480,16 +1480,16 @@ Instance.new("UICorner", shopGoalLbl).CornerRadius = UDim.new(0, 6)
 
 local SHOP_CATALOG = {
     Melee = {
-        ["Dark Step"]       = {Sea = 1, MinLv = 1,    Beli = 150000,  Frags = 0,    Pos = Vector3.new(-1179, 14, 3832),     NpcName = "Dark Step Teacher",    Args = {"BuyBlackLeg"}},
-        ["Electric"]        = {Sea = 1, MinLv = 1,    Beli = 500000,  Frags = 0,    Pos = Vector3.new(-4629, 12, -356),     NpcName = "Mad Scientist",        Args = {"BuyElectro"}},
-        ["Water Kung Fu"]   = {Sea = 1, MinLv = 1,    Beli = 750000,  Frags = 0,    Pos = Vector3.new(61569, 18, 1020),     NpcName = "Water Kung-Fu Teacher",Args = {"BuyFishmanKarate"}},
-        ["Dragon Breath"]   = {Sea = 2, MinLv = 700,  Beli = 0,       Frags = 1500, Pos = Vector3.new(708, 185, 650),       NpcName = "Sabi",                 Args = {"BlackbeardReward", "DragonClaw", "2"}},
-        ["Superhuman"]      = {Sea = 2, MinLv = 700,  Beli = 3000000, Frags = 0,    Pos = Vector3.new(1375, 247, -5187),    NpcName = "Martial Arts Master",  Args = {"BuySuperhuman"}, PreStyles = {"Dark Step", "Electric", "Water Kung Fu", "Dragon Breath"}, PreMastery = 300},
-        ["Death Step"]      = {Sea = 2, MinLv = 700,  Beli = 2500000, Frags = 5000, Pos = Vector3.new(6350, 297, -6788),    NpcName = "Phoeyu, the Reformed", Args = {"BuyDeathStep"}, PreStyles = {"Dark Step"}, PreMastery = 400},
-        ["Sharkman Karate"] = {Sea = 2, MinLv = 700,  Beli = 2500000, Frags = 5000, Pos = Vector3.new(-2604, 239, -10891),  NpcName = "Daigrock, the Sharkman",Args = {"BuySharkmanKarate"}, PreStyles = {"Water Kung Fu"}, PreMastery = 400},
-        ["Electric Claw"]   = {Sea = 3, MinLv = 1500, Beli = 3000000, Frags = 5000, Pos = Vector3.new(-10371, 331, -10131), NpcName = "Previous Hero",        Args = {"BuyElectricClaw"}, PreStyles = {"Electric"}, PreMastery = 400},
-        ["Dragon Talon"]    = {Sea = 3, MinLv = 1500, Beli = 3000000, Frags = 5000, Pos = Vector3.new(5662, 1211, 865),     NpcName = "Uzoth",                Args = {"BuyDragonTalon"}, PreStyles = {"Dragon Breath"}, PreMastery = 400},
-        ["Godhuman"]        = {Sea = 3, MinLv = 1500, Beli = 5000000, Frags = 5000, Pos = Vector3.new(-13776, 334, -9876),  NpcName = "Ancient Monk",         Args = {"BuyGodhuman"}, PreStyles = {"Superhuman", "Death Step", "Sharkman Karate", "Electric Claw", "Dragon Talon"}, PreMastery = 400},
+        ["Dark Step"]       = {Sea = 1, MinLv = 1,    Beli = 150000,  Frags = 0,    Pos = Vector3.new(-1179, 14, 3832),     NpcName = "Dark Step Teacher",     Args = {"BuyBlackLeg"},       Guide = "Sea 1 Pirate Village | 150k Beli -> Dark Step Teacher"},
+        ["Electric"]        = {Sea = 1, MinLv = 1,    Beli = 500000,  Frags = 0,    Pos = Vector3.new(-4629, 12, -356),     NpcName = "Mad Scientist",         Args = {"BuyElectro"},        Guide = "Sea 1 Skylands | 500k Beli -> Mad Scientist"},
+        ["Water Kung Fu"]   = {Sea = 1, MinLv = 1,    Beli = 750000,  Frags = 0,    Pos = Vector3.new(61569, 18, 1020),     NpcName = "Water Kung-Fu Teacher", Args = {"BuyFishmanKarate"},  Guide = "Sea 1 Underwater City | 750k Beli -> Water Kung-Fu Teacher"},
+        ["Dragon Breath"]   = {Sea = 2, MinLv = 700,  Beli = 0,       Frags = 1500, Pos = Vector3.new(708, 185, 650),       NpcName = "Sabi",                  Args = {"BlackbeardReward", "DragonClaw", "2"}, Guide = "Sea 2 Kingdom of Rose | 1.5k Frags -> Sabi"},
+        ["Superhuman"]      = {Sea = 2, MinLv = 700,  Beli = 3000000, Frags = 0,    Pos = Vector3.new(1375, 247, -5187),    NpcName = "Martial Arts Master",   Args = {"BuySuperhuman"},     PreStyles = {"Dark Step", "Electric", "Water Kung Fu", "Dragon Breath"}, PreMastery = 300, Guide = "Sea 2 Snow Mountain | 3M Beli + 300 Mastery on 4 Sea1/2 Styles"},
+        ["Death Step"]      = {Sea = 2, MinLv = 700,  Beli = 2500000, Frags = 5000, Pos = Vector3.new(6350, 297, -6788),    NpcName = "Phoeyu, the Reformed",  Args = {"BuyDeathStep"},      PreStyles = {"Dark Step"}, PreMastery = 400, QuestType = "LibraryKey", Guide = "Sea 2 Ice Castle | Dark Step 400 + Library Key (Awakened Ice Admiral) + 2.5M Beli + 5k Frags"},
+        ["Sharkman Karate"] = {Sea = 2, MinLv = 700,  Beli = 2500000, Frags = 5000, Pos = Vector3.new(-2604, 239, -10891),  NpcName = "Daigrock, the Sharkman",Args = {"BuySharkmanKarate"}, PreStyles = {"Water Kung Fu"}, PreMastery = 400, QuestType = "WaterKey", Guide = "Sea 2 Forgotten Island | Water Kung Fu 400 + Water Key (Tide Keeper) + 2.5M Beli + 5k Frags"},
+        ["Electric Claw"]   = {Sea = 3, MinLv = 1500, Beli = 3000000, Frags = 5000, Pos = Vector3.new(-10371, 331, -10131), NpcName = "Previous Hero",         Args = {"BuyElectricClaw"},   PreStyles = {"Electric"}, PreMastery = 400, QuestType = "ElectricClawRun", Guide = "Sea 3 Floating Turtle | Electric 400 + 30s Mansion Run Quest + 3M Beli + 5k Frags"},
+        ["Dragon Talon"]    = {Sea = 3, MinLv = 1500, Beli = 3000000, Frags = 5000, Pos = Vector3.new(5662, 1211, 865),     NpcName = "Uzoth",                 Args = {"BuyDragonTalon"},    PreStyles = {"Dragon Breath"}, PreMastery = 400, QuestType = "FireEssence", Guide = "Sea 3 Hydra/Haunted | Dragon Breath 400 + Fire Essence (Death King Bones) + 3M Beli + 5k Frags"},
+        ["Godhuman"]        = {Sea = 3, MinLv = 1500, Beli = 5000000, Frags = 5000, Pos = Vector3.new(-13776, 334, -9876),  NpcName = "Ancient Monk",          Args = {"BuyGodhuman"},       PreStyles = {"Superhuman", "Death Step", "Sharkman Karate", "Electric Claw", "Dragon Talon"}, PreMastery = 400, QuestType = "GodhumanMats", Guide = "Sea 3 Floating Turtle | All 5 Styles 400 + Mats (10 Scale, 20 Tail, 10 Droplet, 20 Ore) + 5M Beli + 5k Frags"},
     },
     Sword = {
         ["Katana"]            = {Sea = 1, MinLv = 1,   Beli = 1000,    Frags = 0, Pos = Vector3.new(1080, 16, 1465),    Args = {"BuyItem", "Katana"}},
@@ -1769,13 +1769,140 @@ local function evaluateShopStep(category, itemName, entry, goal)
     if beli < entry.Beli or frags < entry.Frags then
         if frags < entry.Frags and detectedRegion >= 2 then
             return false, string.format("Need %d Frags (%d/%d) - Farming Raids", entry.Frags, frags, entry.Frags), function()
-                setShopHelper(goal, "AutoFarmLevel", false)
+                stopShopGoalHelpers(goal)
                 setShopHelper(goal, "AutoRaid", true)
             end
         else
             return false, string.format("Need %d Beli (%d/%d) - Farming Beli", entry.Beli, beli, entry.Beli), function()
+                stopShopGoalHelpers(goal)
                 setShopHelper(goal, "AutoFarmLevel", true)
             end
+        end
+    end
+
+    -- 7. Check Melee Unlock Quest / Key / Speedrun / Materials
+    if entry.QuestType and not (goal and goal.QuestDone) then
+        local okChk, chkRes = pcall(function() return CommF_:InvokeServer(entry.Args[1], true) end)
+        if okChk and (chkRes == 1 or chkRes == 2) then
+            if goal then goal.QuestDone = true end
+        elseif entry.QuestType == "LibraryKey" then
+            local keyTool = findOwnedToolByName("Library Key")
+            if keyTool then
+                return false, "Opening Ice Castle Library with Library Key", function()
+                    stopShopGoalHelpers(goal)
+                    isShopping = true
+                    local libDoor = Vector3.new(6371, 297, -6842)
+                    local dl = os.clock() + 30
+                    while alive and os.clock() < dl do
+                        local _, hrp = getChar()
+                        if not hrp or (hrp.Position - libDoor).Magnitude <= 8 then break end
+                        tweenTo(CFrame.new(libDoor))
+                        task.wait(0.1)
+                    end
+                    stopTween()
+                    local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+                    if hum and keyTool.Parent ~= LocalPlayer.Character then pcall(function() hum:EquipTool(keyTool) end) end
+                    task.wait(0.5)
+                    isShopping = false
+                    if goal then goal.QuestDone = true end
+                end
+            end
+            return false, "Quest: Defeat Awakened Ice Admiral for Library Key", function()
+                stopShopGoalHelpers(goal)
+                isShopping = true
+                local bossPos = Vector3.new(6473, 297, -6944)
+                local b = findNearestEnemy("Awakened Ice Admiral")
+                local dest = (b and b:FindFirstChild("HumanoidRootPart")) and b.HumanoidRootPart.Position or bossPos
+                if tweenTo(CFrame.new(dest + Vector3.new(0, Config.FarmHeight, 0))) and b then
+                    attackTarget(b)
+                end
+                isShopping = false
+            end
+        elseif entry.QuestType == "WaterKey" then
+            local wKey = findOwnedToolByName("Water Key")
+            if wKey then
+                return false, "Turning in Water Key to Daigrock", function()
+                    if goal then goal.QuestDone = true end
+                end
+            end
+            return false, "Quest: Defeat Tide Keeper for Water Key", function()
+                stopShopGoalHelpers(goal)
+                isShopping = true
+                local bossPos = Vector3.new(-3795, 123, -11497)
+                local b = findNearestEnemy("Tide Keeper")
+                local dest = (b and b:FindFirstChild("HumanoidRootPart")) and b.HumanoidRootPart.Position or bossPos
+                if tweenTo(CFrame.new(dest + Vector3.new(0, Config.FarmHeight, 0))) and b then
+                    attackTarget(b)
+                end
+                isShopping = false
+            end
+        elseif entry.QuestType == "ElectricClawRun" then
+            return false, "Quest: Running 30s Electric Claw Mansion Quest", function()
+                stopShopGoalHelpers(goal)
+                isShopping = true
+                local heroPos = entry.Pos
+                local dl1 = os.clock() + 30
+                while alive and os.clock() < dl1 do
+                    local _, hrp = getChar()
+                    if not hrp or (hrp.Position - heroPos).Magnitude <= 10 then break end
+                    tweenTo(CFrame.new(heroPos + Vector3.new(0, 3, 0)))
+                    task.wait(0.1)
+                end
+                stopTween()
+                pcall(function() CommF_:InvokeServer("BuyElectricClaw", "Start") end)
+                local mansionPos = Vector3.new(-12550, 337, -7505)
+                local dl2 = os.clock() + 28
+                while alive and os.clock() < dl2 do
+                    local _, hrp = getChar()
+                    if not hrp or (hrp.Position - mansionPos).Magnitude <= 18 then break end
+                    tweenTo(CFrame.new(mansionPos + Vector3.new(0, 4, 0)))
+                    task.wait(0.1)
+                end
+                stopTween()
+                isShopping = false
+                if goal then goal.QuestDone = true end
+            end
+        elseif entry.QuestType == "FireEssence" then
+            local fEss = findOwnedToolByName("Fire Essence")
+            if fEss then
+                return false, "Delivering Fire Essence to Uzoth", function()
+                    if goal then goal.QuestDone = true end
+                end
+            end
+            return false, "Quest: Rolling Bones at Death King for Fire Essence", function()
+                stopShopGoalHelpers(goal)
+                local _, bRes = pcall(function() return CommF_:InvokeServer("Bones", "Buy", 1, 1) end)
+                if findOwnedToolByName("Fire Essence") then
+                    if goal then goal.QuestDone = true end
+                elseif type(bRes) == "string" and string.find(string.lower(bRes), "bone", 1, true) then
+                    setShopHelper(goal, "AutoBone", true)
+                end
+            end
+        elseif entry.QuestType == "GodhumanMats" then
+            local needMats = {
+                {Name = "Dragon Scale",   Count = 10, Mob = "Dragon Crew Warrior", Pos = Vector3.new(6241, 52, -1243)},
+                {Name = "Fish Tail",      Count = 20, Mob = "Fishman Raider",      Pos = Vector3.new(-10407, 331, -8368)},
+                {Name = "Mystic Droplet", Count = 10, Mob = "Water Fighter",       Pos = Vector3.new(-3262, 298, -10552)},
+                {Name = "Magma Ore",      Count = 20, Mob = "Lava Pirate",         Pos = Vector3.new(-5169, 34, -4669)},
+            }
+            for _, mat in ipairs(needMats) do
+                local info = getInventoryItemInfo(mat.Name)
+                local have = info and (info.Count or 0) or 0
+                if have < mat.Count then
+                    return false, string.format("Farming %s (%d/%d)", mat.Name, have, mat.Count), function()
+                        stopShopGoalHelpers(goal)
+                        isShopping = true
+                        local m = findNearestEnemy(mat.Mob)
+                        local dest = (m and m:FindFirstChild("HumanoidRootPart")) and m.HumanoidRootPart.Position or mat.Pos
+                        if tweenTo(CFrame.new(dest + Vector3.new(0, Config.FarmHeight, 0))) then
+                            bringMobs(mat.Mob, dest)
+                            if m then attackTarget(m) end
+                        end
+                        isShopping = false
+                    end
+                end
+            end
+            if goal then goal.QuestDone = true end
         end
     end
 
@@ -1835,28 +1962,43 @@ local function getMissingRequirementsList(category, itemName)
     if entry.Frags and entry.Frags > 0 and frags < entry.Frags then
         table.insert(missing, string.format("%d Frags (Have %d)", entry.Frags, frags))
     end
+    if entry.QuestType then
+        local okChk, chkRes = pcall(function() return CommF_:InvokeServer(entry.Args[1], true) end)
+        if not (okChk and (chkRes == 1 or chkRes == 2)) then
+            local qLabel = ({
+                LibraryKey = "Library Key (Awakened Ice Admiral)",
+                WaterKey = "Water Key (Tide Keeper)",
+                ElectricClawRun = "30s Mansion Speedrun Quest",
+                FireEssence = "Fire Essence (Death King Bones)",
+                GodhumanMats = "Godhuman Materials",
+            })[entry.QuestType]
+            if qLabel then table.insert(missing, qLabel) end
+        end
+    end
     return missing
 end
 
 local function previewShopItem(category, itemName)
     if activeShopGoal then return end
     task.spawn(function()
+        local entry = SHOP_CATALOG[category] and SHOP_CATALOG[category][itemName]
+        local guideLine = (entry and entry.Guide) and ("\n  Guide: " .. entry.Guide) or ""
         if category == "Melee" and findOwnedToolByName(itemName) then
             shopGoalLbl.TextColor3 = Color3.fromRGB(150, 240, 175)
-            shopGoalLbl.Text = "  Selected: " .. itemName .. "\n  Status: Already equipped!"
+            shopGoalLbl.Text = "  Selected: " .. itemName .. " (Equipped!)" .. guideLine
             return
         elseif category == "Sword" and (findOwnedToolByName(itemName) or getInventoryItemInfo(itemName)) then
             shopGoalLbl.TextColor3 = Color3.fromRGB(150, 240, 175)
-            shopGoalLbl.Text = "  Selected: " .. itemName .. "\n  Status: Already owned in inventory!"
+            shopGoalLbl.Text = "  Selected: " .. itemName .. " (Owned!)" .. guideLine
             return
         end
         local missing = getMissingRequirementsList(category, itemName)
         if #missing == 0 then
             shopGoalLbl.TextColor3 = Color3.fromRGB(150, 240, 175)
-            shopGoalLbl.Text = "  Selected: " .. itemName .. "\n  Requirements: All met! Ready to buy."
+            shopGoalLbl.Text = "  Selected: " .. itemName .. " (All met! Click Buy)" .. guideLine
         else
             shopGoalLbl.TextColor3 = Color3.fromRGB(255, 200, 110)
-            shopGoalLbl.Text = "  Selected: " .. itemName .. "\n  Missing: " .. table.concat(missing, " | ")
+            shopGoalLbl.Text = "  Selected: " .. itemName .. guideLine .. "\n  Missing: " .. table.concat(missing, " | ")
         end
     end)
 end
