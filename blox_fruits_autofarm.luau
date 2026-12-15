@@ -63,7 +63,7 @@ local Config = {
     FastAttack        = true,
     AutoQuest         = true,
     BringMobs         = true,
-    BringRange        = 450,
+    BringRange        = 700,
     AutoHaki          = true,
     AutoKenHaki       = false,
     AutoSuperhuman    = false,
@@ -78,7 +78,7 @@ local Config = {
     LegacyRoutine     = "Bartilo", -- "Bartilo" | "Rip Indra" | "Factory" | "Shanks" | "Cake Prince" | "Auto Law" | "Phoenix"
     RunLegacyRoutine  = false,
     TweenSpeed        = 280,
-    FarmHeight        = 12,
+    FarmHeight        = 18,
     FruitFinishHPPercent = 20,
     SkillReachAssist  = true,
     AutoCamAim        = false,
@@ -199,10 +199,6 @@ local function getChar()
 end
 
 local function getLiveSpawnPos(mobName, fallbackPos)
-    -- Use open outdoor courtyard spot for Prison so character & brought mobs stay outside cell walls
-    if mobName == "Prisoner" or mobName == "Dangerous Prisoner" then
-        return Vector3.new(5150, 4, 474)
-    end
     local wo = workspace:FindFirstChild("_WorldOrigin")
     local es = wo and wo:FindFirstChild("EnemySpawns")
     if es then
@@ -1686,7 +1682,11 @@ task.spawn(function()
 
                     local e = findNearestEnemy(bestQ.Mob)
                     local surfaceFinish = e and shouldUseFruitFinish(e)
-                    local safeGround = getSafeGroundPos(liveSpawn)
+                    local anchorTarget = liveSpawn
+                    if e and e:FindFirstChild("HumanoidRootPart") and (e.HumanoidRootPart.Position - liveSpawn).Magnitude > 75 then
+                        anchorTarget = e.HumanoidRootPart.Position
+                    end
+                    local safeGround = getSafeGroundPos(anchorTarget)
                     local hoverPos = surfaceFinish and getSafeSidePos(safeGround) or Vector3.new(safeGround.X, safeGround.Y - 3.2 + Config.FarmHeight, safeGround.Z)
                     local atSpot = tweenTo(CFrame.new(hoverPos))
                     if atSpot then
