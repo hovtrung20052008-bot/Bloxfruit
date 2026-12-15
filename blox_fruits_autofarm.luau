@@ -67,7 +67,7 @@ local Config = {
     BringMobs         = true,
     BringRange        = 450,
     AutoHaki          = true,
-    AutoKenHaki       = false,
+    AutoKenHaki       = true,
     AutoSuperhuman    = false,
     AutoStats         = false,
     StatChoice        = "Melee", -- "Melee" | "Sword" | "Gun" | "Blox Fruit" | "Defense"
@@ -316,7 +316,7 @@ stopTween = function()
     lastTweenPos = nil
     lastGoalPos = nil
     steadyHoverPos = nil
-    local _, hrp = getChar()
+    local char, hrp = getChar()
     if hrp then
         hrp.Anchored = false
         if ensureClearHoverPos then
@@ -327,6 +327,11 @@ stopTween = function()
         end
         hrp.AssemblyLinearVelocity = Vector3.zero
         hrp.AssemblyAngularVelocity = Vector3.zero
+    end
+    if char then
+        for _, p in ipairs(char:GetDescendants()) do
+            if p:IsA("BasePart") then p.CanTouch = true end
+        end
     end
     setFlightState(false)
 end
@@ -719,13 +724,17 @@ local function bringMobs(mobName, anchorPos)
             local eHum = e:FindFirstChildOfClass("Humanoid")
             if eHrp and eHum and eHum.Health > 0 and (eHrp.Position - safeAnchor).Magnitude <= Config.BringRange then
                 for _, bp in ipairs(e:GetDescendants()) do
-                    if bp:IsA("BasePart") then bp.CanCollide = false end
+                    if bp:IsA("BasePart") then
+                        bp.CanCollide = false
+                        bp.CanTouch = false
+                    end
                 end
                 eHrp.CFrame = CFrame.new(safeAnchor)
                 eHrp.AssemblyLinearVelocity = Vector3.zero
                 eHrp.AssemblyAngularVelocity = Vector3.zero
                 eHum.WalkSpeed = 0
                 eHum.JumpPower = 0
+                eHum.PlatformStand = true
             end
         end
     end
@@ -2118,13 +2127,16 @@ table.insert(connections, RunService.Heartbeat:Connect(function()
     end
 end))
 
--- Stepped: Continuous Noclip during NoclipEnabled, Transit Flight (isFlying), or Anchored Hover
+-- Stepped: Continuous Noclip during NoclipEnabled, Transit Flight (isFlying), or Anchored Hover (+ CanTouch off during combat hover)
 table.insert(connections, RunService.Stepped:Connect(function()
     if not (Config.NoclipEnabled or isFlying or steadyHoverPos) then return end
     local char = LocalPlayer.Character
     if char then
         for _, p in ipairs(char:GetDescendants()) do
-            if p:IsA("BasePart") then p.CanCollide = false end
+            if p:IsA("BasePart") then
+                p.CanCollide = false
+                if steadyHoverPos then p.CanTouch = false end
+            end
         end
     end
 end))
@@ -2942,13 +2954,13 @@ task.spawn(function()
                     if Config.AutoDodge and e then
                         local _, _, hum = getChar()
                         if hum then
-                            if lastPlayerHP and hum.Health < lastPlayerHP then
+                            if (lastPlayerHP and hum.Health < lastPlayerHP) or (hum.MaxHealth > 0 and hum.Health < hum.MaxHealth * 0.45) then
                                 dodgeEvadeUntil = os.clock() + 1.2
                             end
                             lastPlayerHP = hum.Health
                         end
                         if os.clock() < dodgeEvadeUntil then
-                            dodgeOff = Vector3.new(0, 12, 0)
+                            dodgeOff = Vector3.new(0, 22, 0)
                         end
                     end
                     local farmAnchor = liveSpawn
