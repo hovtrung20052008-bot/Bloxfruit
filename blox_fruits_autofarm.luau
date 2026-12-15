@@ -197,6 +197,50 @@ local function getChar()
     return char, hrp, hum
 end
 
+local function getLiveSpawnPos(mobName, fallbackPos)
+    local wo = workspace:FindFirstChild("_WorldOrigin")
+    local es = wo and wo:FindFirstChild("EnemySpawns")
+    if es then
+        for _, v in ipairs(es:GetChildren()) do
+            if string.sub(v.Name, 1, #mobName) == mobName then
+                return v.Position
+            end
+        end
+    end
+    return fallbackPos
+end
+
+local function enterPortalIfNeeded(targetPos)
+    if detectedRegion ~= 1 then return false end
+    local _, hrp = getChar()
+    if not hrp then return false end
+    -- Upper Skylands portal (SkyArea2)
+    if targetPos.Y > 4000 and hrp.Position.Y < 4000 then
+        local skyEnt = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Sky") and workspace.Map.Sky:FindFirstChild("Entrance")
+        local pPos = (skyEnt and skyEnt:IsA("BasePart") and skyEnt.Position) or Vector3.new(-4208, 1090, -373)
+        statusText = "Entering Sky Portal..."
+        tweenTo(CFrame.new(pPos))
+        return true
+    end
+    -- Underwater City entrance (Whirlpool)
+    if targetPos.X > 50000 and hrp.Position.X < 50000 then
+        local tpEnt = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("TeleportSpawn") and workspace.Map.TeleportSpawn:FindFirstChild("Entrance")
+        local pPos = (tpEnt and tpEnt:IsA("BasePart") and tpEnt.Position) or Vector3.new(4050, -2, -1814)
+        statusText = "Entering Underwater Portal..."
+        tweenTo(CFrame.new(pPos))
+        return true
+    end
+    -- Exit Underwater City
+    if hrp.Position.X > 50000 and targetPos.X < 50000 then
+        local tpExit = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("TeleportSpawn") and workspace.Map.TeleportSpawn:FindFirstChild("EntrancePoint")
+        local pPos = (tpExit and tpExit:IsA("BasePart") and tpExit.Position) or Vector3.new(61164, 12, 1820)
+        statusText = "Exiting Underwater Portal..."
+        tweenTo(CFrame.new(pPos))
+        return true
+    end
+    return false
+end
+
 local isFlying = false
 local snipingMapFruit = false
 local function setFlightState(flying)
@@ -1512,6 +1556,7 @@ task.spawn(function()
                                 task.wait(0.2)
                             end
                             local _, hrp = getChar()
+                            if enterPortalIfNeeded(bestQ.NPC) then return end
                             if hrp and (hrp.Position - bestQ.NPC).Magnitude > 14 then
                                 statusText = "Quest NPC: " .. bestQ.Mob
                                 tweenTo(CFrame.new(bestQ.NPC + Vector3.new(0, 4, 0)))
@@ -1525,12 +1570,14 @@ task.spawn(function()
                             acceptedQuestKey = qKey
                         end
                     end
+                    local liveSpawn = getLiveSpawnPos(bestQ.Mob, bestQ.Spawn)
+                    if enterPortalIfNeeded(liveSpawn) then return end
                     local e = findNearestEnemy(bestQ.Mob)
                     local surfaceFinish = e and shouldUseFruitFinish(e)
-                    local hoverPos = surfaceFinish and (bestQ.Spawn + Vector3.new(0, 4, 6)) or (bestQ.Spawn + Vector3.new(0, Config.FarmHeight, 0))
+                    local hoverPos = surfaceFinish and (liveSpawn + Vector3.new(0, 4, 6)) or (liveSpawn + Vector3.new(0, Config.FarmHeight, 0))
                     local atSpot = tweenTo(CFrame.new(hoverPos))
                     if atSpot then
-                        bringMobs(bestQ.Mob, bestQ.Spawn)
+                        bringMobs(bestQ.Mob, liveSpawn)
                         if e then
                             statusText = surfaceFinish and ("Fruit Finisher (Surface): " .. bestQ.Mob) or ("Farming: " .. bestQ.Mob)
                             attackTarget(e)
