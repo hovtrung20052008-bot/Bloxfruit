@@ -629,15 +629,14 @@ local function bringMobs(mobName, anchorPos)
     if not Config.BringMobs then return end
     local enemies = workspace:FindFirstChild("Enemies")
     if not enemies then return end
-    local safeAnchor = getSafeGroundPos(anchorPos)
     if sethiddenproperty then pcall(sethiddenproperty, LocalPlayer, "SimulationRadius", math.huge) end
     for _, e in ipairs(enemies:GetChildren()) do
         if not mobName or e.Name == mobName then
             local eHrp = e:FindFirstChild("HumanoidRootPart")
             local eHum = e:FindFirstChildOfClass("Humanoid")
-            if eHrp and eHum and eHum.Health > 0 and (eHrp.Position - safeAnchor).Magnitude <= Config.BringRange then
+            if eHrp and eHum and eHum.Health > 0 and (eHrp.Position - anchorPos).Magnitude <= Config.BringRange then
                 eHrp.CanCollide = false
-                eHrp.CFrame = CFrame.new(safeAnchor)
+                eHrp.CFrame = CFrame.new(anchorPos)
                 eHrp.AssemblyLinearVelocity = Vector3.zero
                 eHrp.AssemblyAngularVelocity = Vector3.zero
                 eHum.WalkSpeed = 0
@@ -1683,14 +1682,13 @@ task.spawn(function()
                     local e = findNearestEnemy(bestQ.Mob)
                     local surfaceFinish = e and shouldUseFruitFinish(e)
                     local anchorTarget = liveSpawn
-                    if e and e:FindFirstChild("HumanoidRootPart") and (e.HumanoidRootPart.Position - liveSpawn).Magnitude > 75 then
+                    if e and e:FindFirstChild("HumanoidRootPart") and (e.HumanoidRootPart.Position - liveSpawn).Magnitude > 60 then
                         anchorTarget = e.HumanoidRootPart.Position
                     end
-                    local safeGround = getSafeGroundPos(anchorTarget)
-                    local hoverPos = surfaceFinish and getSafeSidePos(safeGround) or Vector3.new(safeGround.X, safeGround.Y - 3.2 + Config.FarmHeight, safeGround.Z)
+                    local hoverPos = surfaceFinish and getSafeSidePos(anchorTarget) or (anchorTarget + Vector3.new(0, Config.FarmHeight, 0))
                     local atSpot = tweenTo(CFrame.new(hoverPos))
                     if atSpot then
-                        bringMobs(bestQ.Mob, safeGround)
+                        bringMobs(bestQ.Mob, anchorTarget)
                         if e then
                             statusText = surfaceFinish and ("Fruit Finisher (Surface): " .. bestQ.Mob) or ("Farming: " .. bestQ.Mob)
                             attackTarget(e)
