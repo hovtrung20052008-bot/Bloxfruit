@@ -1732,6 +1732,12 @@ local function travelAndInvokeBuy(itemName, entry)
     return bought, res
 end
 
+local function isMeleeAlreadyBought(entry)
+    if not entry or not entry.Args or not entry.Args[1] then return false end
+    local ok, res = pcall(function() return CommF_:InvokeServer(entry.Args[1], true) end)
+    return ok and (res == 1 or res == 2 or res == true)
+end
+
 local function evaluateShopStep(category, itemName, entry, goal)
     local lv = getDataVal("Level", 1)
     local beli = getDataVal("Beli", 0)
@@ -1776,6 +1782,11 @@ local function evaluateShopStep(category, itemName, entry, goal)
                 end
             end
         end
+    end
+
+    -- 1.5 If Melee was already bought before, skip all mastery/money/quest checks and free re-equip!
+    if category == "Melee" and isMeleeAlreadyBought(entry) then
+        return true, "Already bought! Free re-equipping...", nil
     end
 
     -- 2. Check Level requirement
@@ -2171,6 +2182,9 @@ local function getMissingRequirementsList(category, itemName)
     if entry.Sea and entry.Sea ~= detectedRegion then
         table.insert(missing, string.format("Sea %d (Currently Sea %d)", entry.Sea, detectedRegion))
     end
+    if category == "Melee" and isMeleeAlreadyBought(entry) then
+        return missing
+    end
     if entry.MinLv and lv < entry.MinLv then
         table.insert(missing, string.format("Lv.%d (Have %d)", entry.MinLv, lv))
     end
@@ -2238,7 +2252,11 @@ local function previewShopItem(category, itemName)
         local guideLine = (entry and entry.Guide) and ("\n  Guide: " .. entry.Guide) or ""
         if category == "Melee" and findOwnedToolByName(itemName) then
             shopGoalLbl.TextColor3 = Color3.fromRGB(150, 240, 175)
-            shopGoalLbl.Text = "  Selected: " .. itemName .. " [Equipped / Free Re-equip]" .. guideLine
+            shopGoalLbl.Text = "  Selected: " .. itemName .. " [Equipped]" .. guideLine
+            return
+        elseif category == "Melee" and isMeleeAlreadyBought(entry) then
+            shopGoalLbl.TextColor3 = Color3.fromRGB(150, 240, 175)
+            shopGoalLbl.Text = "  Selected: " .. itemName .. " [Already Bought - Click Buy to Swap Free!]" .. guideLine
             return
         elseif category == "Sword" and (findOwnedToolByName(itemName) or getInventoryItemInfo(itemName)) then
             shopGoalLbl.TextColor3 = Color3.fromRGB(150, 240, 175)
