@@ -64,6 +64,7 @@ local Config = {
     FarmWeapon        = "Melee", -- "Melee" | "Sword" | "Gun" | "Devil Fruit"
     FastAttack        = true,
     AutoQuest         = true,
+    AutoBestExpQuest  = true,
     BringMobs         = true,
     BringRange        = 450,
     AutoHaki          = true,
@@ -1234,6 +1235,7 @@ addToggle(tabMain, "Kill Island Boss First (When Spawned)", "AutoBossFirst")
 addToggle(tabMain, "Boss Farm Only (All Map Bosses + Quest + Hop)", "AutoBossOnly")
 addToggle(tabMain, "Fast Attack (Client M1/Skill)", "FastAttack")
 addToggle(tabMain, "Auto Quest (Accept & Turn-in)", "AutoQuest")
+addToggle(tabMain, "Auto Best EXP/Time Quest", "AutoBestExpQuest")
 addToggle(tabMain, "Bring Mobs (AoE Pull)", "BringMobs")
 addToggle(tabMain, "Auto Haki (Buso)", "AutoHaki")
 addToggle(tabMain, "Auto Ken / Observation Haki", "AutoKenHaki")
@@ -2145,6 +2147,8 @@ end)
 
 -- Main Farming Loop
 task.spawn(function()
+    local questPerf = {}
+    local activePerfKey, activePerfStart, activePerfLv = nil, nil, nil
     while alive do
         local worked = false
         local okLoop, errLoop = pcall(function()
@@ -2845,13 +2849,87 @@ task.spawn(function()
                     for _, r in ipairs(toggleRefreshers) do pcall(r) end
                     return
                 end
-                local bestQ = nil
-                for _, q in ipairs(GameData.Quests) do
-                    if q.Region == detectedRegion and lvl >= q.Min then
-                        if not bestQ or q.Min > bestQ.Min then bestQ = q end
+                local function recordQuestPerf(qKey, curLv)
+                    if activePerfKey and activePerfStart and activePerfKey ~= qKey then
+                        -- Switched quest mid-way; reset tracker
+                        activePerfKey, activePerfStart, activePerfLv = qKey, os.clock(), curLv
+                        return
+                    end
+                    if not activePerfKey then
+                        activePerfKey, activePerfStart, activePerfLv = qKey, os.clock(), curLv
                     end
                 end
+
+                local function selectBestExpQuest(curLv, region)
+                    local unlocked = {}
+                    for _, q in ipairs(GameData.Quests) do
+                        if q.Region == region and curLv >= q.Min then
+                            table.insert(unlocked, q)
+                        end
+                    end
+                    if #unlocked == 0 then return nil end
+                    table.sort(unlocked, function(a, b) return a.Min > b.Min end)
+                    if not Config.AutoBestExpQuest then return unlocked[1] end
+
+                    local enemies = workspace:FindFirstChild("Enemies")
+                    local bestQ, bestRate = unlocked[1], -1
+                    local limit = math.min(#unlocked, 4)
+                    for i = 1, limit do
+                        local q = unlocked[i]
+                        local qKey = q.Quest .. "_" .. tostring(q.Level)
+                        -- Estimated EXP per quest completion (scales exponentially with quest level in Blox Fruits)
+                        local estExp = 350 * (1.0055 ^ math.min(q.Min, 2550)) + (q.Min * 180)
+                        local travelTime = ((q.NPC - q.Spawn).Magnitude * 1.4) / math.max(80, Config.TweenSpeed)
+                        local aliveCount, totalHP = 0, 0
+                        if enemies then
+                            for _, e in ipairs(enemies:GetChildren()) do
+                                if e.Name == q.Mob then
+                                    local eHum = e:FindFirstChildOfClass("Humanoid")
+                                    if eHum and eHum.Health > 0 then
+                                        aliveCount = aliveCount + 1
+                                        totalHP = totalHP + eHum.MaxHealth
+                                    end
+                                end
+                            end
+                        end
+                        local avgHP = aliveCount > 0 and (totalHP / aliveCount) or (80 + q.Min * 25)
+                        local estDps = math.max(40, curLv * 14)
+                        local killCount = 8
+                        local aoeFactor = Config.BringMobs and 0.45 or 1.0
+                        local respawnPenalty = (aliveCount == 0) and 8 or (aliveCount < 3 and 3 or 0)
+                        local estTime = math.max(4, travelTime + ((killCount * avgHP * aoeFactor) / estDps) + respawnPenalty)
+                        local rate = estExp / estTime
+
+                        -- Blend with measured live quest completion time & level/EXP gain if available
+                        local perf = questPerf[qKey]
+                        if perf and perf.runs >= 1 and perf.avgTime > 0 then
+                            local measuredRate = estExp / perf.avgTime
+                            rate = (rate * 0.35) + (measuredRate * 0.65)
+                        end
+
+                        if rate > bestRate then
+                            bestRate = rate
+                            bestQ = q
+                        end
+                    end
+                    return bestQ
+                end
+
+                local bestQ = selectBestExpQuest(lvl, detectedRegion)
                 if bestQ then
+                    local curQKey = bestQ.Quest .. "_" .. tostring(bestQ.Level)
+                    if activePerfKey == curQKey and not isQuestWindowVisible() and activePerfStart then
+                        local elapsed = os.clock() - activePerfStart
+                        if elapsed >= 3 and elapsed <= 180 then
+                            local p = questPerf[curQKey] or {runs = 0, avgTime = elapsed}
+                            p.runs = p.runs + 1
+                            p.avgTime = ((p.avgTime * (p.runs - 1)) + elapsed) / p.runs
+                            questPerf[curQKey] = p
+                        end
+                        activePerfStart = nil
+                    elseif isQuestWindowVisible() and acceptedQuestKey == curQKey and not activePerfStart then
+                        recordQuestPerf(curQKey, lvl)
+                    end
                     local liveSpawn = getLiveSpawnPos(bestQ.Mob, bestQ.Spawn)
 
                     -- Check if the island boss is spawned first; if enough level, accept Boss Quest before killing it
