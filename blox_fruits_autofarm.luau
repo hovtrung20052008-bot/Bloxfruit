@@ -275,10 +275,45 @@ local function findUnderwaterPortalPart(insideUnderwater)
     return nil
 end
 
+local function findSkyPortalPart(insideUpperSky)
+    local map = workspace:FindFirstChild("Map")
+    if not map then return nil end
+    if insideUpperSky then
+        local sky2 = map:FindFirstChild("SkyArea2")
+        local p = sky2 and sky2:FindFirstChild("Exit")
+        if p and p:IsA("BasePart") then return p end
+    else
+        local sky = map:FindFirstChild("Sky")
+        local p = sky and sky:FindFirstChild("Entrance")
+        if p and p:IsA("BasePart") then return p end
+    end
+    return nil
+end
+
 local function enterPortalIfNeeded(targetPos)
     if detectedRegion ~= 1 then return false end
     local _, hrp = getChar()
     if not hrp then return false end
+    -- Upper Skylands entrance (Sky -> SkyArea2, Y > 4000)
+    if targetPos.Y > 4000 and hrp.Position.Y < 4000 then
+        pcall(function() CommF_:InvokeServer("requestEntrance", Vector3.new(-7894.62, 5547.14, -380.29)) end)
+        task.wait(0.35)
+        local _, h2 = getChar()
+        if h2 and h2.Position.Y > 4000 then return true end
+        local skyEnt = findSkyPortalPart(false)
+        local pPos = (skyEnt and skyEnt.Position) or Vector3.new(-4208, 1090, -373)
+        return warpThroughPortal(pPos, skyEnt, "Entering Sky Island Portal...")
+    end
+    -- Upper Skylands exit (SkyArea2 -> Sky, Y < 4000)
+    if hrp.Position.Y > 4000 and targetPos.Y < 4000 then
+        pcall(function() CommF_:InvokeServer("requestEntrance", Vector3.new(-4607.87, 872.54, -1667.55)) end)
+        task.wait(0.35)
+        local _, h2 = getChar()
+        if h2 and h2.Position.Y < 4000 then return true end
+        local skyExit = findSkyPortalPart(true)
+        local pPos = (skyExit and skyExit.Position) or Vector3.new(-6022, 5470, 2217)
+        return warpThroughPortal(pPos, skyExit, "Exiting Sky Island Portal...")
+    end
     -- Underwater City entrance (Whirlpool)
     if targetPos.X > 50000 and hrp.Position.X < 50000 then
         pcall(function() CommF_:InvokeServer("requestEntrance", Vector3.new(61163.85, 11.68, 1819.78)) end)
@@ -296,7 +331,7 @@ local function enterPortalIfNeeded(targetPos)
         local _, h2 = getChar()
         if h2 and h2.Position.X < 50000 then return true end
         local tpExit = findUnderwaterPortalPart(true)
-        local pPos = (tpExit and tpExit.Position) or Vector3.new(61164, 12, 1820)
+        local pPos = (tpExit and tpExit.Position) or Vector3.new(61170, -2, 1953)
         return warpThroughPortal(pPos, tpExit, "Exiting Underwater Portal...")
     end
     return false
