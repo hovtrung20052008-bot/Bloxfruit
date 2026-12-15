@@ -958,7 +958,9 @@ local function serverHop(minPlayers)
     TeleportService:Teleport(game.PlaceId, LocalPlayer)
 end
 
+local cancelActiveShopGoal
 local function stopAll(reason)
+    if cancelActiveShopGoal then cancelActiveShopGoal(false) end
     for k, v in pairs(Config) do
         if type(v) == "boolean" and k ~= "FastAttack" and k ~= "BringMobs" and k ~= "AutoQuest" and k ~= "AutoHaki" and k ~= "AntiAFK" and k ~= "AutoRejoin" and k ~= "SkipFriends" then
             Config[k] = false
@@ -1369,9 +1371,9 @@ addSlider(tabMain, "Fruit Finish HP % (Non-Melee)", 5, 60, "FruitFinishHPPercent
 addToggle(tabMain, "Skill Reach Assist (Lift Mobs + Aim)", "SkillReachAssist")
 addToggle(tabMain, "Auto Dodge Skills (Safe Orbit)", "AutoDodge")
 addToggle(tabMain, "View Cam Lock While Farming", "AutoCamAim")
-addToggle(tabMain, "Auto Farm Level (Lv.1 -> Max)", "AutoFarmLevel")
+addToggle(tabMain, "Auto Farm Level (Lv.1 -> Max)", "AutoFarmLevel", function(v) if v and cancelActiveShopGoal then cancelActiveShopGoal(true) end end)
 addToggle(tabMain, "Kill Island Boss First (When Spawned)", "AutoBossFirst")
-addToggle(tabMain, "Boss Farm Only (All Map Bosses + Quest + Hop)", "AutoBossOnly")
+addToggle(tabMain, "Boss Farm Only (All Map Bosses + Quest + Hop)", "AutoBossOnly", function(v) if v and cancelActiveShopGoal then cancelActiveShopGoal(true) end end)
 addToggle(tabMain, "Fast Attack (Client M1/Skill)", "FastAttack")
 addToggle(tabMain, "Auto Quest (Accept & Turn-in)", "AutoQuest")
 addToggle(tabMain, "Bring Mobs (AoE Pull)", "BringMobs")
@@ -1666,6 +1668,21 @@ local function setShopHelper(goal, key, val)
 end
 
 local isShopping = false
+cancelActiveShopGoal = function(keepHelpers)
+    if activeShopGoal then
+        local name = activeShopGoal.ItemName
+        if not keepHelpers then
+            stopShopGoalHelpers(activeShopGoal)
+        else
+            activeShopGoal.StartedHelpers = {}
+        end
+        activeShopGoal = nil
+        shopGoalLbl.TextColor3 = Color3.fromRGB(255, 220, 140)
+        shopGoalLbl.Text = "  Shop Goal: Cancelled (" .. tostring(name) .. ")"
+    end
+    isShopping = false
+    stopTween()
+end
 local function travelAndInvokeBuy(itemName, entry)
     if entry.QuestRewardOnly then
         local owned = findOwnedToolByName(itemName) or getInventoryItemInfo(itemName)
@@ -2379,7 +2396,7 @@ addToggle(tabPvP, "Attack Through Walls (Super Hitbox)", "AttackThroughWalls")
 -- 4. ECONOMY / ITEMS
 addSection(tabEcon, "Fruit Dealer, Inventory & Purchases")
 addToggle(tabEcon, "Fruit Sniper (Dealer Stock Watcher)", "FruitSniper")
-addToggle(tabEcon, "Treasure & Fruit Hunter (Gold Chests + Fruits + Hop)", "AutoTreasureFruit")
+addToggle(tabEcon, "Treasure & Fruit Hunter (Gold Chests + Fruits + Hop)", "AutoTreasureFruit", function(v) if v and cancelActiveShopGoal then cancelActiveShopGoal(true) end end)
 addDropdown(tabEcon, "Target Fruit", {"Dough", "Kitsune", "Dragon", "Leopard", "Venom", "Spirit", "Buddha", "Magma", "Light"}, "SniperTargetFruit")
 addToggle(tabEcon, "Auto Eat Fruit", "AutoEatFruit")
 addToggle(tabEcon, "Auto Store Fruit (Inventory)", "AutoStoreFruit")
