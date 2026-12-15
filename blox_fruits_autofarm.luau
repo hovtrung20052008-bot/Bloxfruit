@@ -63,7 +63,7 @@ local Config = {
     FastAttack        = true,
     AutoQuest         = true,
     BringMobs         = true,
-    BringRange        = 350,
+    BringRange        = 450,
     AutoHaki          = true,
     AutoKenHaki       = false,
     AutoSuperhuman    = false,
@@ -571,11 +571,32 @@ local function getSafeGroundPos(basePos)
     if LocalPlayer.Character then table.insert(ignore, LocalPlayer.Character) end
     if workspace:FindFirstChild("Enemies") then table.insert(ignore, workspace.Enemies) end
     params.FilterDescendantsInstances = ignore
-    local res = workspace:Raycast(basePos + Vector3.new(0, 30, 0), Vector3.new(0, -80, 0), params)
+    -- Raycast from +12 studs (avoids hitting high prison roofs) down to -50
+    local res = workspace:Raycast(basePos + Vector3.new(0, 12, 0), Vector3.new(0, -62, 0), params)
     if res then
         return Vector3.new(basePos.X, math.max(basePos.Y, res.Position.Y + 3.2), basePos.Z)
     end
     return basePos + Vector3.new(0, 3.2, 0)
+end
+
+local function ensureClearHoverPos(pos)
+    local params = OverlapParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    local ignore = {}
+    if LocalPlayer.Character then table.insert(ignore, LocalPlayer.Character) end
+    if workspace:FindFirstChild("Enemies") then table.insert(ignore, workspace.Enemies) end
+    params.FilterDescendantsInstances = ignore
+    local checkPos = pos
+    for _ = 1, 6 do
+        local hits = workspace:GetPartBoundsInRadius(checkPos, 2.5, params)
+        local blocked = false
+        for _, p in ipairs(hits) do
+            if p.CanCollide then blocked = true break end
+        end
+        if not blocked then return checkPos end
+        checkPos = checkPos + Vector3.new(0, 5, 0)
+    end
+    return checkPos
 end
 
 local function getSafeSidePos(centerPos)
@@ -611,9 +632,8 @@ local function bringMobs(mobName, anchorPos)
             local eHrp = e:FindFirstChild("HumanoidRootPart")
             local eHum = e:FindFirstChildOfClass("Humanoid")
             if eHrp and eHum and eHum.Health > 0 and (eHrp.Position - safeAnchor).Magnitude <= Config.BringRange then
-                if (eHrp.Position - safeAnchor).Magnitude > 4 then
-                    eHrp.CFrame = CFrame.new(safeAnchor)
-                end
+                eHrp.CanCollide = false
+                eHrp.CFrame = CFrame.new(safeAnchor)
                 eHrp.AssemblyLinearVelocity = Vector3.zero
                 eHrp.AssemblyAngularVelocity = Vector3.zero
                 eHum.WalkSpeed = 0
@@ -1659,7 +1679,8 @@ task.spawn(function()
                     local e = findNearestEnemy(bestQ.Mob)
                     local surfaceFinish = e and shouldUseFruitFinish(e)
                     local safeGround = getSafeGroundPos(liveSpawn)
-                    local hoverPos = surfaceFinish and getSafeSidePos(safeGround) or (safeGround + Vector3.new(0, Config.FarmHeight, 0))
+                    local rawHover = surfaceFinish and getSafeSidePos(safeGround) or (safeGround + Vector3.new(0, Config.FarmHeight, 0))
+                    local hoverPos = ensureClearHoverPos(rawHover)
                     local atSpot = tweenTo(CFrame.new(hoverPos))
                     if atSpot then
                         bringMobs(bestQ.Mob, safeGround)
