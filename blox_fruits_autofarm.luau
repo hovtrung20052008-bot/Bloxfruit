@@ -1378,23 +1378,35 @@ addToggle(tabMain, "Auto Haki (Buso)", "AutoHaki")
 addToggle(tabMain, "Auto Ken / Observation Haki", "AutoKenHaki")
 
 addSection(tabMain, "2x EXP Codes, Unlocks & Legacy")
-addButton(tabMain, "Apply x2 EXP Codes", function()
+addButton(tabMain, "Apply x2 EXP & Money/Beli Codes", function()
     local Redeem = Remotes:FindFirstChild("Redeem")
-    if not Redeem then notify("2x EXP", "Redeem remote not found."); return end
-    local codes = {
-        "SUB2GAMERROBOT_EXP1", "SUB2FER999", "Enyu_is_Pro", "Magicbus",
-        "JCWK", "Starcodeheo", "Bluxxy", "THEGREATACE", "SUB2NOOBMASTER123",
-        "Sub2Daigrock", "Axiore", "TantaiGaming", "StrawHatMaine",
-        "Sub2OfficialNoobie", "KittGaming", "ENYU_IS_PRO", "Sub2CaptainMaui",
-    }
-    local applied = 0
-    for _, code in ipairs(codes) do
-        local ok, res = pcall(function() return Redeem:InvokeServer(code) end)
-        if ok and res and (string.find(string.lower(tostring(res)), "success", 1, true) or string.find(string.lower(tostring(res)), "redeemed", 1, true)) then
-            applied = applied + 1
+    if not Redeem then notify("Codes", "Redeem remote not found."); return end
+    task.spawn(function()
+        local codes = {
+            -- Beli / Money Codes
+            "fudd10_v2", "FUDD10", "Bignews", "Chandler",
+            -- 2x EXP Codes
+            "SUB2GAMERROBOT_EXP1", "SUB2FER999", "Enyu_is_Pro", "Magicbus",
+            "JCWK", "Starcodeheo", "Bluxxy", "THEGREATACE", "SUB2NOOBMASTER123",
+            "Sub2Daigrock", "Axiore", "TantaiGaming", "StrawHatMaine",
+            "Sub2OfficialNoobie", "KittGaming", "ENYU_IS_PRO", "Sub2CaptainMaui",
+            "EARN_FRUITS", "FIGHT4FRUIT", "NOEXPLOIT", "NOOB2ADMIN", "CODESLIDE",
+            "ADMINHACKED", "ADMINDARES", "FRUITCONCEPTS", "KRAZYYARES", "TRIPLEABUSE",
+            "SEATROLLING", "24NOADMIN", "REWARDFUN", "NEWTROLL", "SECRET_ADMIN",
+            "ADMIN_TROLL", "STAFFBATTLE", "ADMIN_STRENGTH", "DRAGONABUSE", "NOOB2PRO",
+            "DEVSCOOKING", "CODE_SERVICIO", "15B_BESTBROTHERS", "CINCODEMAYO_BOOST",
+            "ADMINGIVEAWAY", "GAMER_ROBOT_1M", "TY_FOR_WATCHING", "EXP_5B",
+            "GETPRANKED", "GIFTING_HOURS", "NOMOREHACK", "BANEXPLOIT",
+        }
+        local applied = 0
+        for _, code in ipairs(codes) do
+            local ok, res = pcall(function() return Redeem:InvokeServer(code) end)
+            if ok and res and (string.find(string.lower(tostring(res)), "success", 1, true) or string.find(string.lower(tostring(res)), "redeemed", 1, true)) then
+                applied = applied + 1
+            end
         end
-    end
-    notify("2x EXP Codes", "Checked " .. #codes .. " codes (" .. applied .. " newly redeemed).")
+        notify("EXP & Money Codes", "Checked " .. #codes .. " codes (" .. applied .. " newly redeemed).")
+    end)
 end)
 addToggle(tabMain, "Auto Superhuman / Style Path", "AutoSuperhuman")
 addToggle(tabMain, "Auto Saber Sword (Lv.200+)", "AutoSaber")
