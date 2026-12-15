@@ -223,8 +223,8 @@ GameData.Puzzles = {
             {Type = "MoveAndTouch",  Pos = Vector3.new(-1679, 20, 171), ToolHint = "Torch"}, -- Underground Torch
             {Type = "EquipAndMove",  Tool = "Torch", Pos = Vector3.new(1113, 5, 4365)},       -- Burn Desert House door
             {Type = "MoveAndTouch",  Pos = Vector3.new(1113, 5, 4365), ToolHint = "Cup"},    -- Grab Cup
-            {Type = "EquipAndMove",  Tool = "Cup",   Pos = Vector3.new(1395, 37, -1324)},     -- Fill Cup under icicle
-            {Type = "MoveAndRemote", Pos = Vector3.new(1386, 87, -1298), Remote = {"ProQuestProgress", "SickMan"}},
+            {Type = "EquipAndMove",  Tool = "Cup",   Pos = Vector3.new(1330, 40, -1291)},     -- Fill Cup under icicle
+            {Type = "MoveAndRemote", Pos = Vector3.new(1503, 77, -1298), Remote = {"ProQuestProgress", "SickMan"}},
             {Type = "MoveAndRemote", Pos = Vector3.new(-1140, 5, 3829),  Remote = {"ProQuestProgress", "RichSon"}},
             {Type = "KillMob",       Mob = "Mob Leader", Pos = Vector3.new(-2848, 7, 5342)},
             {Type = "MoveAndRemote", Pos = Vector3.new(-1140, 5, 3829),  Remote = {"ProQuestProgress", "RichSon"}},

@@ -1842,14 +1842,33 @@ task.spawn(function()
                             task.wait(0.25)
                         end
                     end
-                    flyTo(Vector3.new(1395, 37, -1324), "Saber: Filling Cup")
+                    -- Fill Cup under Workspace.Map.Ice.ParticleDrop.Water
+                    local waterDrop = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Ice") and workspace.Map.Ice:FindFirstChild("ParticleDrop") and workspace.Map.Ice.ParticleDrop:FindFirstChild("Water")
+                    local fillPos = (waterDrop and waterDrop:IsA("BasePart") and (waterDrop.Position - Vector3.new(0, 5, 0))) or Vector3.new(1330, 40, -1291)
+                    flyTo(fillPos, "Saber: Filling Cup at Water Drop")
+                    stopTween()
+                    for _ = 1, 8 do
+                        if not activeFlag() then break end
+                        equipNamed("Cup")
+                        waterDrop = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Ice") and workspace.Map.Ice:FindFirstChild("ParticleDrop") and workspace.Map.Ice.ParticleDrop:FindFirstChild("Water")
+                        local _, hrp = getChar()
+                        if hrp and waterDrop and waterDrop:IsA("BasePart") then
+                            hrp.CFrame = CFrame.new(waterDrop.Position - Vector3.new(0, 4, 0))
+                            if firetouchinterest then pcall(function() firetouchinterest(hrp, waterDrop, 0); task.wait(0.05); firetouchinterest(hrp, waterDrop, 1) end) end
+                        end
+                        task.wait(0.35)
+                    end
+                    -- Talk to Sick Man (exact NPC pos)
+                    local sickNpc = workspace:FindFirstChild("NPCs") and workspace.NPCs:FindFirstChild("Sick Man")
+                    local sickPos = (sickNpc and sickNpc:FindFirstChild("HumanoidRootPart") and sickNpc.HumanoidRootPart.Position) or Vector3.new(1503, 77, -1298)
+                    flyTo(sickPos, "Saber: Sick Man")
                     stopTween()
                     equipNamed("Cup")
-                    task.wait(1.2)
-                    flyTo(Vector3.new(1386, 87, -1298), "Saber: Sick Man")
-                    stopTween()
-                    pcall(function() CommF_:InvokeServer("ProQuestProgress", "SickMan") end)
-                    task.wait(0.4)
+                    for _ = 1, 5 do
+                        if getProg().UsedCup or not activeFlag() then break end
+                        pcall(function() CommF_:InvokeServer("ProQuestProgress", "SickMan") end)
+                        task.wait(0.35)
+                    end
                 end
 
                 -- Step 4: Rich Man -> Mob Leader -> Rich Man (Relic)
