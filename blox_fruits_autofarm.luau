@@ -175,6 +175,7 @@ local detectedRegion = GameData.PlaceToRegion[game.PlaceId] or 1
 local alive = true
 local activeTween = nil
 local lastTweenPos = nil
+local lastFlightCheckPos, lastFlightMoveTime = nil, nil
 local steadyHoverPos = nil
 local acceptedQuestKey = nil
 local connections = {}
@@ -363,8 +364,21 @@ tweenTo = function(cf)
     steadyHoverPos = nil
     setFlightState(true)
     if activeTween and activeTween.PlaybackState == Enum.PlaybackState.Playing and lastTweenPos and (lastTweenPos - targetPos).Magnitude < 16 then
+        -- Watchdog: if stuck in flight for >8s without moving, reset tween
+        if lastFlightCheckPos and (hrp.Position - lastFlightCheckPos).Magnitude < 2 then
+            if os.clock() - (lastFlightMoveTime or os.clock()) > 8 then
+                pcall(function() activeTween:Cancel() end)
+                activeTween = nil
+                lastFlightMoveTime = os.clock()
+            end
+        else
+            lastFlightCheckPos = hrp.Position
+            lastFlightMoveTime = os.clock()
+        end
         return false
     end
+    lastFlightCheckPos = hrp.Position
+    lastFlightMoveTime = os.clock()
     local dur = math.max(0.05, d / Config.TweenSpeed)
     if activeTween then pcall(function() activeTween:Cancel() end) end
     lastTweenPos = targetPos
@@ -1580,14 +1594,39 @@ table.insert(connections, RunService.Heartbeat:Connect(function()
     end
 end))
 
--- Stepped: Noclip (ONLY when NoclipEnabled is explicitly ON)
+-- Stepped: Continuous Noclip during NoclipEnabled, Transit Flight (isFlying), or Anchored Hover
 table.insert(connections, RunService.Stepped:Connect(function()
-    if not Config.NoclipEnabled then return end
-    local char, hrp = getChar()
-    if char and hrp then
-        for _, p in ipairs(char:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide = false end end
+    if not (Config.NoclipEnabled or isFlying or steadyHoverPos) then return end
+    local char = LocalPlayer.Character
+    if char then
+        for _, p in ipairs(char:GetDescendants()) do
+            if p:IsA("BasePart") then p.CanCollide = false end
+        end
     end
 end))
+
+-- Reset flight/tween state cleanly on CharacterAdded (fixes 20-min death/respawn stall)
+table.insert(connections, LocalPlayer.CharacterAdded:Connect(function()
+    isFlying = false
+    activeTween = nil
+    lastTweenPos = nil
+    steadyHoverPos = nil
+    lastPlayerHP = nil
+    dodgeEvadeUntil = 0
+end))
+
+-- Periodic 45s Anti-AFK heartbeat (prevents 20-min Roblox idle disconnect)
+task.spawn(function()
+    while alive do
+        task.wait(45)
+        if Config.AntiAFK then
+            pcall(function()
+                VirtualUser:CaptureController()
+                VirtualUser:ClickButton2(Vector2.new())
+            end)
+        end
+    end
+end)
 
 -- Main Farming Loop
 task.spawn(function()
