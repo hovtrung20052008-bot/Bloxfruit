@@ -1630,7 +1630,7 @@ task.spawn(function()
                         if root then
                             for _, d in ipairs(root:GetDescendants()) do
                                 if not (Config.RunPuzzle or Config.AutoAllPuzzles or Config.RunSecretQuest or Config.AutoAllSecretQuests) then break end
-                                if d:IsA("BasePart") and (not step.Filter or string.find(d.Name, step.Filter, 1, true)) then
+                                if d:IsA("BasePart") and (not step.Filter or string.find(d.Name, step.Filter, 1, true) or (d.Parent and string.find(d.Parent.Name, step.Filter, 1, true))) then
                                     flyWait(d.Position + Vector3.new(0, 3, 0), "Puzzle Touch: " .. d.Name)
                                     local _, hrp = getChar()
                                     if hrp and firetouchinterest then
@@ -1668,12 +1668,25 @@ task.spawn(function()
                     elseif step.Type == "KillMob" and step.Mob then
                         local sp = getLiveSpawnPos(step.Mob, step.Pos)
                         flyWait(sp + Vector3.new(0, Config.FarmHeight, 0), "Puzzle Boss: " .. step.Mob)
-                        local bossDeadAt = os.clock() + 45
+                        equipWeapon(Config.FarmWeapon)
+                        -- Wait briefly for boss to stream in after arriving
+                        local streamWait = os.clock() + 4
+                        local mob = findNearestEnemy(step.Mob)
+                        while not mob and alive and os.clock() < streamWait and (Config.RunPuzzle or Config.AutoAllPuzzles or Config.RunSecretQuest or Config.AutoAllSecretQuests) do
+                            task.wait(0.25)
+                            mob = findNearestEnemy(step.Mob)
+                        end
+                        local bossDeadAt = os.clock() + 60
                         while alive and (Config.RunPuzzle or Config.AutoAllPuzzles or Config.RunSecretQuest or Config.AutoAllSecretQuests) and os.clock() < bossDeadAt do
-                            local mob = findNearestEnemy(step.Mob)
+                            mob = findNearestEnemy(step.Mob)
                             if not mob then break end
-                            if tweenTo(CFrame.new(mob.HumanoidRootPart.Position + Vector3.new(0, Config.FarmHeight, 0))) then
-                                attackTarget(mob)
+                            local mHrp = mob:FindFirstChild("HumanoidRootPart")
+                            if mHrp then
+                                tweenTo(CFrame.new(mHrp.Position + Vector3.new(0, Config.FarmHeight, 0)))
+                                local _, hrp = getChar()
+                                if hrp and (hrp.Position - mHrp.Position).Magnitude <= 40 then
+                                    attackTarget(mob)
+                                end
                             end
                             task.wait(0.05)
                         end
