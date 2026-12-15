@@ -1916,16 +1916,16 @@ local function evaluateShopStep(category, itemName, entry, goal)
                         return
                     end
                 end
-                -- 2) Patrol all Lower Skylands islands & edges (Y < 3000) for Storm Cloud / Lightning Bolt
+                -- 2) Patrol all verified Lower Skylands islands & edges (Y < 3000) for Storm Cloud / Lightning Bolt
                 local skyPatrol = {
-                    {Name = "Lower Sky Docks",       Pos = Vector3.new(-4629, 45, -356)},
-                    {Name = "Sky Bandit Island",     Pos = Vector3.new(-5222, 310, -1069)},
-                    {Name = "Dark Master Island",    Pos = Vector3.new(-5284, 520, -222)},
-                    {Name = "Outer Sky Edge West",   Pos = Vector3.new(-5350, 520, -550)},
-                    {Name = "Skylands Pagoda",       Pos = Vector3.new(-4970, 730, -2622)},
-                    {Name = "Sky Adventurer Island", Pos = Vector3.new(-4821, 950, -1152)},
-                    {Name = "God's Guard Island",    Pos = Vector3.new(-4309, 1110, -556)},
-                    {Name = "Outer Sky Edge East",   Pos = Vector3.new(-4131, 1110, -292)},
+                    {Name = "Lower Sky Docks",     Pos = Vector3.new(-4629, 45, -356)},
+                    {Name = "Sky Bandit Island",   Pos = Vector3.new(-5222, 300, -1069)},
+                    {Name = "Dark Master Island",  Pos = Vector3.new(-5284, 520, -222)},
+                    {Name = "Dark Master Edge",    Pos = Vector3.new(-5348, 520, -275)},
+                    {Name = "Mid Sky Plateau",     Pos = Vector3.new(-4890, 960, -778)},
+                    {Name = "God's Guard Island",  Pos = Vector3.new(-4309, 1105, -556)},
+                    {Name = "God's Guard Temple",  Pos = Vector3.new(-4148, 1105, -378)},
+                    {Name = "God's Guard East",    Pos = Vector3.new(-4131, 1105, -292)},
                 }
                 local function scanForStormOrBolt()
                     for _, obj in ipairs(workspace:GetDescendants()) do
