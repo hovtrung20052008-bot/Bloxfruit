@@ -1518,6 +1518,7 @@ local function setShopHelper(goal, key, val)
     end
 end
 
+local isShopping = false
 local function travelAndInvokeBuy(itemName, entry)
     if entry.QuestRewardOnly then
         local owned = findOwnedToolByName(itemName) or getInventoryItemInfo(itemName)
@@ -1527,9 +1528,11 @@ local function travelAndInvokeBuy(itemName, entry)
         end
         return false, "Kill Saber Expert after puzzle to receive Saber"
     end
+    isShopping = true
     if entry.Pos then
+        stopTween()
         statusText = "Moving to Seller: " .. itemName
-        local deadline = os.clock() + 30
+        local deadline = os.clock() + 75
         while alive and os.clock() < deadline do
             local _, hrp = getChar()
             if not hrp then break end
@@ -1542,6 +1545,7 @@ local function travelAndInvokeBuy(itemName, entry)
     end
     local ok, res = pcall(function() return CommF_:InvokeServer(unpack(entry.Args)) end)
     task.wait(0.25)
+    isShopping = false
     if not Config.AutoFarmLevel and not Config.AutoBossOnly then
         statusText = "Idle"
     end
@@ -2798,7 +2802,7 @@ task.spawn(function()
                 return
             end
 
-            if Config.AutoBossOnly and not snipingMapFruit then
+            if Config.AutoBossOnly and not snipingMapFruit and not isShopping then
                 worked = true
                 local targetBoss, targetBQ, targetName = nil, nil, nil
                 local enemies = workspace:FindFirstChild("Enemies")
@@ -2884,7 +2888,7 @@ task.spawn(function()
                 return
             end
 
-            if Config.AutoFarmLevel and not snipingMapFruit then
+            if Config.AutoFarmLevel and not snipingMapFruit and not isShopping then
                 worked = true
                 if lvl >= Config.MaxLevel then
                     Config.AutoFarmLevel = false
@@ -3252,10 +3256,20 @@ task.spawn(function()
                 end
             end
 
-            if Config.AutoBuyStyles and GameData.StyleUnlocks then
-                for _, su in pairs(GameData.StyleUnlocks) do
-                    for _, args in ipairs(su.BuyArgs or {}) do
-                        pcall(function() CommF_:InvokeServer(unpack(args)) end)
+            if Config.AutoBuyStyles and not isShopping then
+                local lv = getDataVal("Level", 1)
+                local beli = getDataVal("Beli", 0)
+                local frags = getDataVal("Fragments", 0)
+                for sName, entry in pairs(SHOP_CATALOG.Melee) do
+                    if entry.Sea == detectedRegion and lv >= (entry.MinLv or 1) and beli >= entry.Beli and frags >= entry.Frags and not entry.PreStyles then
+                        local okChk, resChk = pcall(function() return CommF_:InvokeServer(entry.Args[1], true) end)
+                        if okChk and resChk == 0 then
+                            local bought = travelAndInvokeBuy(sName, entry)
+                            if bought then
+                                notify("Auto Buy Style", "Purchased & equipped " .. sName .. "!")
+                            end
+                            break
+                        end
                     end
                 end
             end
