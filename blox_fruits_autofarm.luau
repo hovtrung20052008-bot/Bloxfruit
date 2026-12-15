@@ -85,9 +85,9 @@ local Config = {
     LegacyRoutine     = "Bartilo", -- "Bartilo" | "Rip Indra" | "Factory" | "Shanks" | "Cake Prince" | "Auto Law" | "Phoenix"
     RunLegacyRoutine  = false,
     TweenSpeed        = 200,
-    FarmHeight        = 24,
+    FarmHeight        = 28,
     AutoDodge         = true,
-    DodgeRadius       = 12,
+    DodgeRadius       = 18,
     FruitFinishHPPercent = 20,
     SkillReachAssist  = true,
     AutoCamAim        = false,
@@ -182,6 +182,8 @@ local toggleRefreshers = {}
 local espHighlights = {}
 local statusText = "Idle"
 local waitingSince = nil
+local lastPlayerHP = nil
+local dodgeEvadeUntil = 0
 local puzzleProgress = {}   -- [puzzleName] = lastCompletedStepIdx
 local puzzleCompleted = {}  -- [puzzleName] = true
 local puzzleTouched = {}    -- [Instance] = true
@@ -1989,8 +1991,18 @@ task.spawn(function()
                     local surfaceFinish = e and shouldUseFruitFinish(e)
                     local dodgeOff = Vector3.zero
                     if Config.AutoDodge and e then
-                        local ang = os.clock() * 2.4
-                        dodgeOff = Vector3.new(math.cos(ang) * Config.DodgeRadius, 0, math.sin(ang) * Config.DodgeRadius)
+                        local _, _, hum = getChar()
+                        if hum then
+                            if lastPlayerHP and hum.Health < lastPlayerHP then
+                                dodgeEvadeUntil = os.clock() + 1.4
+                            end
+                            lastPlayerHP = hum.Health
+                        end
+                        local evading = os.clock() < dodgeEvadeUntil
+                        local rad = evading and (Config.DodgeRadius + 10) or Config.DodgeRadius
+                        local yBoost = evading and 20 or 0
+                        local ang = os.clock() * (evading and 6.0 or 4.5)
+                        dodgeOff = Vector3.new(math.cos(ang) * rad, yBoost, math.sin(ang) * rad)
                     end
                     local hoverPos = liveSpawn + Vector3.new(0, Config.FarmHeight, 0) + dodgeOff
                     local atSpot = tweenTo(CFrame.new(hoverPos))
