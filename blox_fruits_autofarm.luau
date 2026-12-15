@@ -2946,17 +2946,31 @@ task.spawn(function()
                             dodgeOff = Vector3.new(0, 12, 0)
                         end
                     end
-                    local farmAnchor = (bestQ.Quest == "PrisonerQuest") and Vector3.new(5285, 8, 455) or liveSpawn
+                    local farmAnchor = liveSpawn
+                    if bestQ.Quest == "PrisonerQuest" then
+                        farmAnchor = (bestQ.Level == 2) and Vector3.new(5285, 8, 980) or Vector3.new(5285, 8, 455)
+                    end
                     local safeMobPos = getSafeGroundPos(farmAnchor)
                     local hoverPos = ensureClearHoverPos(safeMobPos + Vector3.new(0, Config.FarmHeight, 0) + dodgeOff)
+                    if e and e:FindFirstChild("HumanoidRootPart") and (e.HumanoidRootPart.Position - safeMobPos).Magnitude > (Config.BringRange - 30) then
+                        local eSafe = getSafeGroundPos(e.HumanoidRootPart.Position)
+                        hoverPos = ensureClearHoverPos(eSafe + Vector3.new(0, Config.FarmHeight, 0) + dodgeOff)
+                        safeMobPos = eSafe
+                    end
                     local atSpot = tweenTo(CFrame.new(hoverPos))
                     if atSpot then
                         local pullPos = (surfaceFinish and Config.SkillReachAssist) and ensureClearHoverPos(Vector3.new(safeMobPos.X, hoverPos.Y - 10, safeMobPos.Z)) or safeMobPos
                         bringMobs(bestQ.Mob, pullPos)
-                        if e then
-                            waitingSince = nil
-                            statusText = surfaceFinish and ("Fruit Finisher: " .. bestQ.Mob) or ("Farming: " .. bestQ.Mob)
-                            attackTarget(e)
+                        if e and e:FindFirstChild("HumanoidRootPart") then
+                            local _, myHrp = getChar()
+                            if myHrp and (myHrp.Position - e.HumanoidRootPart.Position).Magnitude > 48 then
+                                statusText = "Moving to " .. bestQ.Mob
+                                tweenTo(CFrame.new(ensureClearHoverPos(e.HumanoidRootPart.Position + Vector3.new(0, Config.FarmHeight, 0))))
+                            else
+                                waitingSince = nil
+                                statusText = surfaceFinish and ("Fruit Finisher: " .. bestQ.Mob) or ("Farming: " .. bestQ.Mob)
+                                attackTarget(e)
+                            end
                         else
                             waitingSince = waitingSince or os.clock()
                             statusText = "Waiting: " .. bestQ.Mob
