@@ -318,6 +318,12 @@ local function tweenTo(cf)
         lastTweenPos = nil
         steadyHoverPos = targetPos
         setFlightState(false)
+        local char = LocalPlayer.Character
+        if char then
+            for _, p in ipairs(char:GetDescendants()) do
+                if p:IsA("BasePart") then p.CanCollide = false end
+            end
+        end
         hrp.CFrame = CFrame.new(targetPos)
         hrp.Anchored = true
         hrp.AssemblyLinearVelocity = Vector3.zero
@@ -1672,12 +1678,13 @@ task.spawn(function()
 
                     local e = findNearestEnemy(bestQ.Mob)
                     local surfaceFinish = e and shouldUseFruitFinish(e)
-                    local hoverPos = surfaceFinish and (liveSpawn + Vector3.new(0, 4, 6)) or (liveSpawn + Vector3.new(0, Config.FarmHeight, 0))
+                    local hoverPos = liveSpawn + Vector3.new(0, Config.FarmHeight, 0)
                     local atSpot = tweenTo(CFrame.new(hoverPos))
                     if atSpot then
-                        bringMobs(bestQ.Mob, liveSpawn)
+                        local pullPos = (surfaceFinish and Config.SkillReachAssist) and (hoverPos - Vector3.new(0, 6, 0)) or liveSpawn
+                        bringMobs(bestQ.Mob, pullPos)
                         if e then
-                            statusText = surfaceFinish and ("Fruit Finisher (Surface): " .. bestQ.Mob) or ("Farming: " .. bestQ.Mob)
+                            statusText = surfaceFinish and ("Fruit Finisher: " .. bestQ.Mob) or ("Farming: " .. bestQ.Mob)
                             attackTarget(e)
                         else
                             statusText = "Waiting: " .. bestQ.Mob
