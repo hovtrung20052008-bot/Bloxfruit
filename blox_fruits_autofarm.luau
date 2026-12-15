@@ -330,8 +330,9 @@ end
 
 local lastStreamReq = 0
 tweenTo = function(cf)
-    local _, hrp = getChar()
+    local char, hrp, hum = getChar()
     if not hrp then return false end
+    if hum and hum.Sit then hum.Sit = false end
     local targetPos = cf.Position
     local d = (hrp.Position - targetPos).Magnitude
 
@@ -350,7 +351,6 @@ tweenTo = function(cf)
         lastTweenPos = nil
         steadyHoverPos = targetPos
         setFlightState(false)
-        local char = LocalPlayer.Character
         if char then
             for _, p in ipairs(char:GetDescendants()) do
                 if p:IsA("BasePart") then p.CanCollide = false end
@@ -366,12 +366,31 @@ tweenTo = function(cf)
     hrp.Anchored = false
     steadyHoverPos = nil
     setFlightState(true)
-    if activeTween and activeTween.PlaybackState == Enum.PlaybackState.Playing and lastTweenPos and (lastTweenPos - targetPos).Magnitude < 16 then
-        -- Watchdog: if stuck in flight for >8s without moving, reset tween
-        if lastFlightCheckPos and (hrp.Position - lastFlightCheckPos).Magnitude < 2 then
-            if os.clock() - (lastFlightMoveTime or os.clock()) > 8 then
+
+    -- Obstacle avoidance: if a wall/building is directly ahead and we're below clear sky, fly over it
+    local flightTarget = targetPos
+    if d > 45 and hrp.Position.X < 50000 and hrp.Position.Y < targetPos.Y + 65 then
+        local params = RaycastParams.new()
+        params.FilterType = Enum.RaycastFilterType.Exclude
+        local ignore = {char}
+        if workspace:FindFirstChild("Enemies") then table.insert(ignore, workspace.Enemies) end
+        params.FilterDescendantsInstances = ignore
+        local dir = (targetPos - hrp.Position).Unit * math.min(d - 10, 55)
+        local hit = workspace:Raycast(hrp.Position, dir, params)
+        if hit and hit.Instance and hit.Instance.CanCollide then
+            local safeY = math.max(hrp.Position.Y, targetPos.Y) + 75
+            flightTarget = Vector3.new(hrp.Position.X, safeY, hrp.Position.Z):Lerp(Vector3.new(targetPos.X, safeY, targetPos.Z), 0.25)
+        end
+    end
+
+    if activeTween and activeTween.PlaybackState == Enum.PlaybackState.Playing and lastTweenPos and (lastTweenPos - flightTarget).Magnitude < 16 then
+        -- Watchdog: if stuck in flight for >2.5s without moving, pop up over obstacle and reset tween
+        if lastFlightCheckPos and (hrp.Position - lastFlightCheckPos).Magnitude < 2.5 then
+            if os.clock() - (lastFlightMoveTime or os.clock()) > 2.5 then
                 pcall(function() activeTween:Cancel() end)
                 activeTween = nil
+                hrp.CFrame = hrp.CFrame + Vector3.new(0, 45, 0)
+                lastFlightCheckPos = hrp.Position
                 lastFlightMoveTime = os.clock()
             end
         else
@@ -382,10 +401,11 @@ tweenTo = function(cf)
     end
     lastFlightCheckPos = hrp.Position
     lastFlightMoveTime = os.clock()
-    local dur = math.max(0.05, d / Config.TweenSpeed)
+    local fDist = (hrp.Position - flightTarget).Magnitude
+    local dur = math.max(0.05, fDist / Config.TweenSpeed)
     if activeTween then pcall(function() activeTween:Cancel() end) end
-    lastTweenPos = targetPos
-    activeTween = TweenService:Create(hrp, TweenInfo.new(dur, Enum.EasingStyle.Linear), {CFrame = CFrame.new(targetPos)})
+    lastTweenPos = flightTarget
+    activeTween = TweenService:Create(hrp, TweenInfo.new(dur, Enum.EasingStyle.Linear), {CFrame = CFrame.new(flightTarget)})
     activeTween:Play()
     return false
 end
@@ -2756,7 +2776,7 @@ task.spawn(function()
                                             task.wait(0.2)
                                         end
                                         local _, hrp = getChar()
-                                        if enterPortalIfNeeded(bq.NPC) then return end
+                                        if enterPortalIfNeeded(bq.NPC) then statusText = "Entering Portal..."; return end
                                         if hrp and (hrp.Position - bq.NPC).Magnitude > 14 then
                                             statusText = string.format("Boss Quest NPC: %s (%dm)", boss.Name, math.floor((hrp.Position - bq.NPC).Magnitude))
                                             tweenTo(CFrame.new(bq.NPC + Vector3.new(0, 4, 0)))
@@ -2770,7 +2790,7 @@ task.spawn(function()
                                 end
                             end
                             local bHrp = boss.HumanoidRootPart
-                            if enterPortalIfNeeded(bHrp.Position) then return end
+                            if enterPortalIfNeeded(bHrp.Position) then statusText = "Entering Portal..."; return end
                             local bHover = ensureClearHoverPos(bHrp.Position + Vector3.new(0, Config.FarmHeight, 0))
                             local atBoss = tweenTo(CFrame.new(bHover))
                             if atBoss then
@@ -2793,7 +2813,7 @@ task.spawn(function()
                                 task.wait(0.2)
                             end
                             local _, hrp = getChar()
-                            if enterPortalIfNeeded(bestQ.NPC) then return end
+                            if enterPortalIfNeeded(bestQ.NPC) then statusText = "Entering Portal..."; return end
                             if hrp and (hrp.Position - bestQ.NPC).Magnitude > 14 then
                                 statusText = string.format("Quest NPC: %s (%dm)", bestQ.Mob, math.floor((hrp.Position - bestQ.NPC).Magnitude))
                                 tweenTo(CFrame.new(bestQ.NPC + Vector3.new(0, 4, 0)))
@@ -2805,7 +2825,7 @@ task.spawn(function()
                             task.wait(0.25)
                         end
                     end
-                    if enterPortalIfNeeded(liveSpawn) then return end
+                    if enterPortalIfNeeded(liveSpawn) then statusText = "Entering Portal..."; return end
 
                     local e = findNearestEnemy(bestQ.Mob)
                     local surfaceFinish = e and shouldUseFruitFinish(e)
