@@ -198,6 +198,7 @@ local function getChar()
 end
 
 local isFlying = false
+local snipingMapFruit = false
 local function setFlightState(flying)
     if isFlying == flying then return end
     isFlying = flying
@@ -1486,7 +1487,7 @@ task.spawn(function()
                 return
             end
 
-            if Config.AutoFarmLevel then
+            if Config.AutoFarmLevel and not snipingMapFruit then
                 worked = true
                 if lvl >= Config.MaxLevel then
                     Config.AutoFarmLevel = false
@@ -1657,32 +1658,39 @@ task.spawn(function()
             end
 
             if Config.FruitSniper then
-                -- 1) Snipe only REAL spawned physical fruits on the map (skip statue/map props)
+                -- 1) Snipe real spawned physical fruits on the map (skip statue/map props)
                 local _, hrp = getChar()
+                local foundFruitObj, foundHandle = nil, nil
                 if hrp then
                     for _, obj in ipairs(workspace:GetChildren()) do
-                        local isRealClass = obj:IsA("Tool") or (obj:IsA("Model") and string.match(obj.Name, "Fruit$"))
-                        if isRealClass and string.find(obj.Name, "Fruit", 1, true) then
+                        if obj:IsA("Tool") or obj:IsA("Model") then
                             local handle = obj:FindFirstChild("Handle")
-                            if handle and handle:IsA("BasePart") then
+                            local hasFruitTag = string.find(obj.Name, "Fruit", 1, true) ~= nil or obj:FindFirstChild("Fruit") ~= nil or obj:FindFirstChild("EatRemote") ~= nil
+                            if handle and handle:IsA("BasePart") and hasFruitTag then
                                 local hasTouch = handle:FindFirstChildOfClass("TouchTransmitter") ~= nil
                                 if obj:IsA("Tool") or hasTouch or not handle.Anchored then
-                                    statusText = "Sniping Map Fruit: " .. obj.Name
-                                    tweenTo(handle.CFrame)
-                                    if (hrp.Position - handle.Position).Magnitude <= 18 then
-                                        if firetouchinterest then
-                                            pcall(function()
-                                                firetouchinterest(hrp, handle, 0)
-                                                firetouchinterest(hrp, handle, 1)
-                                            end)
-                                        end
-                                        notify("Fruit Sniper", "Collected " .. obj.Name .. " from map!")
-                                    end
+                                    foundFruitObj, foundHandle = obj, handle
                                     break
                                 end
                             end
                         end
                     end
+                end
+                if foundFruitObj and foundHandle and hrp then
+                    snipingMapFruit = true
+                    statusText = "Sniping Map Fruit: " .. foundFruitObj.Name
+                    local arrived = tweenTo(foundHandle.CFrame)
+                    if arrived or (hrp.Position - foundHandle.Position).Magnitude <= 20 then
+                        if firetouchinterest then
+                            pcall(function()
+                                firetouchinterest(hrp, foundHandle, 0)
+                                firetouchinterest(hrp, foundHandle, 1)
+                            end)
+                        end
+                        notify("Fruit Sniper", "Collected " .. foundFruitObj.Name .. " from map!")
+                    end
+                else
+                    snipingMapFruit = false
                 end
                 -- 2) Also watch Dealer Stock for target fruit
                 local ok, stock = pcall(function() return CommF_:InvokeServer("GetFruits") end)
@@ -1694,6 +1702,8 @@ task.spawn(function()
                         end
                     end
                 end
+            else
+                snipingMapFruit = false
             end
 
             if Config.AutoStoreFruit or Config.AutoEatFruit or Config.DeleteRandomFruit then
