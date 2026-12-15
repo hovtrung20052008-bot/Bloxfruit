@@ -77,7 +77,7 @@ local Config = {
     AutoThirdSea      = false,
     LegacyRoutine     = "Bartilo", -- "Bartilo" | "Rip Indra" | "Factory" | "Shanks" | "Cake Prince" | "Auto Law" | "Phoenix"
     RunLegacyRoutine  = false,
-    TweenSpeed        = 280,
+    TweenSpeed        = 200,
     FarmHeight        = 15,
     FruitFinishHPPercent = 20,
     SkillReachAssist  = true,
@@ -248,16 +248,15 @@ local snipingMapFruit = false
 local function setFlightState(flying)
     if isFlying == flying then return end
     isFlying = flying
-    local char, hrp, hum = getChar()
+    local char, hrp = getChar()
     if not hrp then return end
     local bv = hrp:FindFirstChild("BloxHubAntiGrav")
     if flying then
-        if hum then hum.PlatformStand = true end
         if not bv then
             bv = Instance.new("BodyVelocity")
             bv.Name = "BloxHubAntiGrav"
-            bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
-            bv.P = 2500
+            bv.MaxForce = Vector3.new(1e5, 1e5, 1e5)
+            bv.P = 1250
             bv.Velocity = Vector3.zero
             bv.Parent = hrp
         end
@@ -267,7 +266,6 @@ local function setFlightState(flying)
             end
         end
     else
-        if hum then hum.PlatformStand = false end
         if bv then bv:Destroy() end
         if char then
             for _, p in ipairs(char:GetDescendants()) do
@@ -288,11 +286,9 @@ local function stopTween()
     steadyHoverPos = nil
     local _, hrp = getChar()
     if hrp then
-        local exactStopPos = hrp.Position
         hrp.Anchored = false
         hrp.AssemblyLinearVelocity = Vector3.zero
         hrp.AssemblyAngularVelocity = Vector3.zero
-        hrp.CFrame = CFrame.new(exactStopPos)
     end
     setFlightState(false)
 end
@@ -1109,7 +1105,7 @@ do
     table.insert(toggleRefreshers, refreshWeaponBtns)
 end
 addSlider(tabMain, "Farm Height (Studs)", 5, 60, "FarmHeight")
-addSlider(tabMain, "Flight Speed (Anti-Rubberband)", 100, 350, "TweenSpeed")
+addSlider(tabMain, "Flight Speed (Anti-Rubberband)", 100, 250, "TweenSpeed")
 addSlider(tabMain, "Fruit Finish HP % (Non-Melee)", 5, 60, "FruitFinishHPPercent")
 addToggle(tabMain, "Skill Reach Assist (Lift Mobs + Aim)", "SkillReachAssist")
 addToggle(tabMain, "View Cam Lock While Farming", "AutoCamAim")
