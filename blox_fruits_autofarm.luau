@@ -451,6 +451,7 @@ local function isSkillUnlockedAndReady(fruitTool, key)
 end
 
 local lastFruitSkill = 0
+local activeAimTargetPos = nil
 local function useFruitSkills(targetPos, fruitTool)
     local cam = workspace.CurrentCamera
     if Config.AutoCamAim and targetPos and cam then
@@ -459,15 +460,21 @@ local function useFruitSkills(targetPos, fruitTool)
         if (targetPos - camPos).Magnitude > 0.5 then
             cam.CFrame = CFrame.new(camPos, targetPos)
         end
-        local sp, onScreen = cam:WorldToViewportPoint(targetPos)
-        if onScreen then
-            pcall(function() VirtualInputManager:SendMouseMoveEvent(sp.X, sp.Y, game) end)
-        end
     end
     if os.clock() - lastFruitSkill < 1.25 then return end
     for _, key in ipairs(FRUIT_KEYS) do
         if isSkillUnlockedAndReady(fruitTool, key) then
             lastFruitSkill = os.clock()
+            activeAimTargetPos = targetPos
+            if targetPos and cam then
+                local sp, onScreen = cam:WorldToViewportPoint(targetPos)
+                if onScreen then
+                    pcall(function() VirtualInputManager:SendMouseMoveEvent(sp.X, sp.Y, game) end)
+                    if type(mousemoveabs) == "function" then
+                        pcall(mousemoveabs, sp.X, sp.Y)
+                    end
+                end
+            end
             if fruitTool then
                 local rem = fruitTool:FindFirstChild("RemoteEvent")
                 if rem then pcall(function() rem:FireServer(targetPos) end) end
@@ -477,6 +484,11 @@ local function useFruitSkills(targetPos, fruitTool)
                 VirtualInputManager:SendKeyEvent(true, kc, false, game)
                 task.wait(0.08)
                 VirtualInputManager:SendKeyEvent(false, kc, false, game)
+            end)
+            task.delay(0.25, function()
+                if activeAimTargetPos == targetPos then
+                    activeAimTargetPos = nil
+                end
             end)
             return
         end
@@ -2259,7 +2271,7 @@ task.spawn(function()
     end
 end)
 
--- Remote Spy Hook (only logs when Config.RemoteSpy == true)
+-- Remote Spy + Mouse.Hit Aim Hook for Fruit Skills
 if type(hookmetamethod) == "function" and type(getnamecallmethod) == "function" and not getgenv()._BloxRemoteSpyHooked then
     getgenv()._BloxRemoteSpyHooked = true
     local oldNamecall
@@ -2274,6 +2286,15 @@ if type(hookmetamethod) == "function" and type(getnamecallmethod) == "function" 
             end)
         end
         return oldNamecall(self, ...)
+    end)
+
+    local mouse = LocalPlayer:GetMouse()
+    local oldIndex
+    oldIndex = hookmetamethod(game, "__index", function(self, key)
+        if activeAimTargetPos and self == mouse and (key == "Hit" or key == "hit") then
+            return CFrame.new(activeAimTargetPos)
+        end
+        return oldIndex(self, key)
     end)
 end
 
