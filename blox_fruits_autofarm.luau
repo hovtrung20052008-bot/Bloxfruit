@@ -77,7 +77,7 @@ local Config = {
     AutoThirdSea      = false,
     LegacyRoutine     = "Bartilo", -- "Bartilo" | "Rip Indra" | "Factory" | "Shanks" | "Cake Prince" | "Auto Law" | "Phoenix"
     RunLegacyRoutine  = false,
-    TweenSpeed        = 300,
+    TweenSpeed        = 240,
     FarmHeight        = 15,
     FruitFinishHPPercent = 20,
     SkillReachAssist  = true,
@@ -172,6 +172,7 @@ local connections = {}
 local toggleRefreshers = {}
 local espHighlights = {}
 local statusText = "Idle"
+local waitingSince = nil
 
 local function notify(title, msg)
     pcall(function()
@@ -1684,10 +1685,16 @@ task.spawn(function()
                         local pullPos = (surfaceFinish and Config.SkillReachAssist) and (hoverPos - Vector3.new(0, 6, 0)) or liveSpawn
                         bringMobs(bestQ.Mob, pullPos)
                         if e then
+                            waitingSince = nil
                             statusText = surfaceFinish and ("Fruit Finisher: " .. bestQ.Mob) or ("Farming: " .. bestQ.Mob)
                             attackTarget(e)
                         else
+                            waitingSince = waitingSince or os.clock()
                             statusText = "Waiting: " .. bestQ.Mob
+                            if Config.AutoHopOnBlocked and (os.clock() - waitingSince) > 30 then
+                                waitingSince = nil
+                                serverHop(Config.MinServerPlayers)
+                            end
                         end
                     else
                         statusText = "Moving to " .. bestQ.Mob
