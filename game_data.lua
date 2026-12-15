@@ -216,55 +216,81 @@ GameData.SecretQuests = {
 
 GameData.Puzzles = {
     {
-        Name = "Jungle 5-Button & Saber Puzzle", Region = 1, Reward = "Saber Sword",
-        Positions = {Vector3.new(-1601, 37, 153), Vector3.new(-1402, 29, 8), Vector3.new(900, 7, 4390), Vector3.new(1198, 27, -1211), Vector3.new(-2848, 7, 5342)},
-        Remotes = {{"ProQuestProgress", "GetPlate"}},
-        PartSearch = {"QuestPlates", "TouchPart", "Torch", "Cup", "Relic"},
-        Boss = "Saber Expert",
+        Name = "Jungle 5-Button & Saber Puzzle", Region = 1, Reward = "Saber Sword", LinkedSecret = "Saber Expert (Prize: Saber Sword)",
+        Steps = {
+            {Type = "TouchAll",      Path = {"Map", "Jungle", "QuestPlates"}, Filter = "Plate"},
+            {Type = "MoveAndTouch",  Pos = Vector3.new(-1609, 12, 163), ToolHint = "Torch"}, -- Underground Torch
+            {Type = "EquipAndMove",  Tool = "Torch", Pos = Vector3.new(1113, 5, 4365)},       -- Burn Desert House door
+            {Type = "MoveAndTouch",  Pos = Vector3.new(1113, 5, 4365), ToolHint = "Cup"},    -- Grab Cup
+            {Type = "EquipAndMove",  Tool = "Cup",   Pos = Vector3.new(1395, 37, -1324)},     -- Fill Cup under icicle
+            {Type = "MoveAndRemote", Pos = Vector3.new(1386, 87, -1298), Remote = {"ProQuestProgress", "SickMan"}},
+            {Type = "MoveAndRemote", Pos = Vector3.new(-1140, 5, 3829),  Remote = {"ProQuestProgress", "RichSon"}},
+            {Type = "KillMob",       Mob = "Mob Leader", Pos = Vector3.new(-2848, 7, 5342)},
+            {Type = "MoveAndRemote", Pos = Vector3.new(-1140, 5, 3829),  Remote = {"ProQuestProgress", "RichSon"}},
+            {Type = "EquipAndMove",  Tool = "Relic", Pos = Vector3.new(-1402, 29, 8)},        -- Open Saber door
+            {Type = "KillMob",       Mob = "Saber Expert", Pos = Vector3.new(-1402, 29, 8)},
+        },
     },
     {
         Name = "Ice Door & 2nd Sea Key Puzzle", Region = 1, Reward = "2nd Sea Access",
-        Positions = {Vector3.new(-5245, 38, 860), Vector3.new(1347, 37, -1325), Vector3.new(-1168, 8, 1730)},
-        Remotes = {{"DressrosaQuestProgress", "Detective"}, {"DressrosaQuestProgress", "Dressrosa"}},
-        Boss = "Ice Admiral",
+        Steps = {
+            {Type = "MoveAndRemote", Pos = Vector3.new(-5245, 38, 860),  Remote = {"DressrosaQuestProgress", "Detective"}},
+            {Type = "MoveAndTouch",  Pos = Vector3.new(1347, 37, -1325)},
+            {Type = "KillMob",       Mob = "Ice Admiral", Pos = Vector3.new(1347, 37, -1325)},
+            {Type = "MoveAndRemote", Pos = Vector3.new(-5245, 38, 860),  Remote = {"DressrosaQuestProgress", "Dressrosa"}},
+            {Type = "MoveAndRemote", Pos = Vector3.new(-1168, 8, 1730),  Remote = {"TravelDressrosa"}},
+        },
     },
     {
-        Name = "Colosseum Code Puzzle (Bartilo)", Region = 2, Reward = "Warrior Helmet / 3rd Sea Req",
-        Positions = {Vector3.new(-456, 73, 299), Vector3.new(-1836, 45, 1360)},
-        Remotes = {{"BartiloQuestProgress", "Bartilo"}},
-        PartSearch = {"Plate"},
-        Boss = "Jeremy",
+        Name = "Colosseum Code Puzzle (Bartilo)", Region = 2, Reward = "Warrior Helmet / 3rd Sea Req", LinkedSecret = "Bartilo Quest (Prize: Warrior Helmet)",
+        Steps = {
+            {Type = "MoveAndRemote", Pos = Vector3.new(-456, 73, 299),   Remote = {"BartiloQuestProgress", "Bartilo"}},
+            {Type = "KillMob",       Mob = "Jeremy", Pos = Vector3.new(2316, 449, 787)},
+            {Type = "TouchAll",      Path = {"Map", "Colosseum"}, Filter = "Plate"},
+        },
     },
     {
         Name = "Race V2 Flower Puzzle (Alchemist)", Region = 2, Reward = "Race V2",
-        Positions = {Vector3.new(-2779, 73, -3570)},
-        Remotes = {{"Alchemist", "1"}, {"Alchemist", "2"}, {"Alchemist", "3"}},
-        PartSearch = {"Flower1", "Flower2", "Flower3"},
+        Steps = {
+            {Type = "MoveAndRemote", Pos = Vector3.new(-2779, 73, -3570), Remote = {"Alchemist", "1"}},
+            {Type = "TouchAll",      Path = {}, Filter = "Flower1"},
+            {Type = "TouchAll",      Path = {}, Filter = "Flower2"},
+            {Type = "TouchAll",      Path = {}, Filter = "Flower3"},
+            {Type = "MoveAndRemote", Pos = Vector3.new(-2779, 73, -3570), Remote = {"Alchemist", "2"}},
+            {Type = "MoveAndRemote", Pos = Vector3.new(-2779, 73, -3570), Remote = {"Alchemist", "3"}},
+        },
     },
     {
-        Name = "Tushita 5-Torch Puzzle", Region = 3, Reward = "Tushita Sword",
-        Positions = {Vector3.new(5713, 601, 202), Vector3.new(-10218, 332, -9444)},
-        Remotes = {{"TushitaQuest", "Check"}},
-        PartSearch = {"Torch", "HolyTorch"},
-        Boss = "Longma",
+        Name = "Tushita 5-Torch Puzzle", Region = 3, Reward = "Tushita Sword", LinkedSecret = "Tushita (Prize: Tushita Sword)",
+        Steps = {
+            {Type = "MoveAndRemote", Pos = Vector3.new(5713, 601, 202), Remote = {"TushitaQuest", "Check"}},
+            {Type = "TouchAll",      Path = {"Map", "Turtle"}, Filter = "Torch"},
+            {Type = "KillMob",       Mob = "Longma", Pos = Vector3.new(-10218, 332, -9444)},
+        },
     },
     {
-        Name = "Soul Guitar Gravestone & Tile Puzzle", Region = 3, Reward = "Soul Guitar",
-        Positions = {Vector3.new(-8653, 142, 6160), Vector3.new(-9680, 7, 6340)},
-        Remotes = {{"soulGuitarPuzzle", "Check"}, {"gravestoneEvent", 2}},
-        PartSearch = {"Trophy", "Segment", "Tile"},
-        Boss = "Living Zombie",
+        Name = "Soul Guitar Gravestone & Tile Puzzle", Region = 3, Reward = "Soul Guitar", LinkedSecret = "Soul Guitar Puzzle (Prize: Soul Guitar)",
+        Steps = {
+            {Type = "MoveAndRemote", Pos = Vector3.new(-8653, 142, 6160), Remote = {"gravestoneEvent", 2}},
+            {Type = "TouchAll",      Path = {"Map", "Haunted Castle"}, Filter = "Trophy"},
+            {Type = "TouchAll",      Path = {"Map", "Haunted Castle"}, Filter = "Tile"},
+            {Type = "MoveAndRemote", Pos = Vector3.new(-9680, 7, 6340),   Remote = {"soulGuitarPuzzle", "Check"}},
+        },
     },
     {
-        Name = "CDK Scrolls & Skeleton Puzzle", Region = 3, Reward = "Cursed Dual Katana",
-        Positions = {Vector3.new(-12370, 603, -6542)},
-        Remotes = {{"CDKQuest", "Progress", "Good"}, {"CDKQuest", "Progress", "Evil"}},
-        Boss = "Cursed Skeleton Boss",
+        Name = "CDK Scrolls & Skeleton Puzzle", Region = 3, Reward = "Cursed Dual Katana", LinkedSecret = "Cursed Dual Katana (Prize: CDK)",
+        Steps = {
+            {Type = "MoveAndRemote", Pos = Vector3.new(-12370, 603, -6542), Remote = {"CDKQuest", "Progress", "Good"}},
+            {Type = "MoveAndRemote", Pos = Vector3.new(-12370, 603, -6542), Remote = {"CDKQuest", "Progress", "Evil"}},
+            {Type = "KillMob",       Mob = "Cursed Skeleton Boss", Pos = Vector3.new(-12370, 603, -6542)},
+        },
     },
     {
         Name = "Mirage & Temple of Time Gear Puzzle", Region = 3, Reward = "Race V4 Temple Access",
-        Positions = {Vector3.new(28286, 14896, 102)},
-        PartSearch = {"BlueGear", "Gear", "MysticPart", "Lever"},
+        Steps = {
+            {Type = "TouchAll",      Path = {"Map", "Mirage Island"}, Filter = "Gear"},
+            {Type = "MoveAndTouch",  Pos = Vector3.new(28286, 14896, 102)},
+        },
     },
 }
 
