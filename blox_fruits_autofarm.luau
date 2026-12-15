@@ -387,19 +387,20 @@ tweenTo = function(cf)
         return false
     end
 
-    -- Obstacle avoidance: compute flight waypoint once per tween so activeTween never cancels itself mid-flight
+    -- Obstacle avoidance: if a wall/building is ahead, fly high directly above targetPos first, then drop down
     local flightTarget = targetPos
-    if d > 45 and hrp.Position.X < 50000 and hrp.Position.Y < targetPos.Y + 65 then
+    local horizDist = Vector2.new(hrp.Position.X - targetPos.X, hrp.Position.Z - targetPos.Z).Magnitude
+    if horizDist > 25 and hrp.Position.X < 50000 and hrp.Position.Y < targetPos.Y + 65 then
         local params = RaycastParams.new()
         params.FilterType = Enum.RaycastFilterType.Exclude
         local ignore = {char}
         if workspace:FindFirstChild("Enemies") then table.insert(ignore, workspace.Enemies) end
         params.FilterDescendantsInstances = ignore
-        local dir = (targetPos - hrp.Position).Unit * math.min(d - 10, 55)
+        local dir = (targetPos - hrp.Position).Unit * math.min(d - 10, 80)
         local hit = workspace:Raycast(hrp.Position, dir, params)
         if hit and hit.Instance and hit.Instance.CanCollide then
-            local safeY = math.max(hrp.Position.Y, targetPos.Y) + 75
-            flightTarget = Vector3.new(hrp.Position.X, safeY, hrp.Position.Z):Lerp(Vector3.new(targetPos.X, safeY, targetPos.Z), 0.35)
+            local safeY = math.max(hrp.Position.Y, targetPos.Y) + 85
+            flightTarget = Vector3.new(targetPos.X, safeY, targetPos.Z)
         end
     end
 
@@ -2853,7 +2854,8 @@ task.spawn(function()
                             dodgeOff = Vector3.new(0, 28, 0)
                         end
                     end
-                    local safeMobPos = getSafeGroundPos(liveSpawn)
+                    local farmAnchor = (bestQ.Quest == "PrisonerQuest") and Vector3.new(5285, 8, 455) or liveSpawn
+                    local safeMobPos = getSafeGroundPos(farmAnchor)
                     local hoverPos = ensureClearHoverPos(safeMobPos + Vector3.new(0, Config.FarmHeight, 0) + dodgeOff)
                     local atSpot = tweenTo(CFrame.new(hoverPos))
                     if atSpot then
