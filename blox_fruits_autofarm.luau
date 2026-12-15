@@ -1899,27 +1899,51 @@ local function evaluateShopStep(category, itemName, entry, goal)
                         return
                     end
                 end
-                -- 2) Patrol Lower Skylands edges (Y < 3000) for Storm Cloud / Lightning Bolt
+                -- 2) Patrol all Lower Skylands islands & edges (Y < 3000) for Storm Cloud / Lightning Bolt
                 local skyPatrol = {
-                    Vector3.new(-4629, 45, -356),
-                    Vector3.new(-4970, 730, -2622),
-                    Vector3.new(-5222, 310, -1069),
-                    Vector3.new(-4309, 1100, -556),
-                    Vector3.new(-5284, 520, -222),
+                    {Name = "Lower Sky Docks",       Pos = Vector3.new(-4629, 45, -356)},
+                    {Name = "Sky Bandit Island",     Pos = Vector3.new(-5222, 310, -1069)},
+                    {Name = "Dark Master Island",    Pos = Vector3.new(-5284, 520, -222)},
+                    {Name = "Outer Sky Edge West",   Pos = Vector3.new(-5350, 520, -550)},
+                    {Name = "Skylands Pagoda",       Pos = Vector3.new(-4970, 730, -2622)},
+                    {Name = "Sky Adventurer Island", Pos = Vector3.new(-4821, 950, -1152)},
+                    {Name = "God's Guard Island",    Pos = Vector3.new(-4309, 1110, -556)},
+                    {Name = "Outer Sky Edge East",   Pos = Vector3.new(-4131, 1110, -292)},
                 }
-                for _, wp in ipairs(skyPatrol) do
-                    if not alive or activeShopGoal ~= goal then break end
-                    tweenTo(CFrame.new(wp))
-                    local foundBolt, foundPart = nil, nil
+                local function scanForStormOrBolt()
                     for _, obj in ipairs(workspace:GetDescendants()) do
                         local n = string.lower(obj.Name)
-                        if (string.find(n, "lightning", 1, true) or string.find(n, "storm", 1, true)) and (obj:IsA("BasePart") or obj:IsA("Model")) then
+                        local isBolt = string.find(n, "lightning", 1, true) or string.find(n, "storm", 1, true)
+                        local isInteractiveCloud = string.find(n, "cloud", 1, true) and (
+                            obj:FindFirstChildOfClass("Humanoid") ~= nil
+                            or obj:FindFirstChildWhichIsA("TouchTransmitter", true) ~= nil
+                            or obj:FindFirstChildWhichIsA("ProximityPrompt", true) ~= nil
+                            or obj:FindFirstChildWhichIsA("ClickDetector", true) ~= nil
+                        )
+                        if (isBolt or isInteractiveCloud) and (obj:IsA("BasePart") or obj:IsA("Model")) then
                             local p = obj:IsA("BasePart") and obj or (obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart"))
-                            if p and p.Position.Y < 3000 then
-                                foundBolt, foundPart = obj, p
-                                break
+                            if p and p.Position.Y < 3000 and p.Position.Y > 10 then
+                                return obj, p
                             end
                         end
+                    end
+                    return nil, nil
+                end
+                for idx, wp in ipairs(skyPatrol) do
+                    if not alive or activeShopGoal ~= goal then break end
+                    shopGoalLbl.Text = string.format("  Shop Goal: %s [In Progress]\n  Task: Checking %s (%d/%d)", itemName, wp.Name, idx, #skyPatrol)
+                    local foundBolt, foundPart = nil, nil
+                    local wpDeadline = os.clock() + 20
+                    while alive and activeShopGoal == goal and os.clock() < wpDeadline do
+                        local arrived = tweenTo(CFrame.new(wp.Pos))
+                        foundBolt, foundPart = scanForStormOrBolt()
+                        if foundBolt or arrived then break end
+                        task.wait(0.25)
+                    end
+                    stopTween()
+                    if not foundBolt then
+                        task.wait(0.4)
+                        foundBolt, foundPart = scanForStormOrBolt()
                     end
                     if foundBolt and foundPart then
                         local dlB = os.clock() + 20
