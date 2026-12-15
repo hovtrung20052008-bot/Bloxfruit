@@ -254,12 +254,7 @@ local function enterPortalIfNeeded(targetPos)
     if detectedRegion ~= 1 then return false end
     local _, hrp = getChar()
     if not hrp then return false end
-    -- Upper Skylands portal (SkyArea2)
-    if targetPos.Y > 4000 and hrp.Position.Y < 4000 then
-        local skyEnt = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Sky") and workspace.Map.Sky:FindFirstChild("Entrance")
-        local pPos = (skyEnt and skyEnt:IsA("BasePart") and skyEnt.Position) or Vector3.new(-4208, 1090, -373)
-        return warpThroughPortal(pPos, skyEnt, "Entering Sky Portal...")
-    end
+    -- Upper Skylands (Y > 4000): fly straight to destination with transit noclip (bypasses secret door cleanly)
     -- Underwater City entrance (Whirlpool)
     if targetPos.X > 50000 and hrp.Position.X < 50000 then
         local tpEnt = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("TeleportSpawn") and workspace.Map.TeleportSpawn:FindFirstChild("Entrance")
