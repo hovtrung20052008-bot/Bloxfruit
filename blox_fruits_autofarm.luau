@@ -643,6 +643,12 @@ local function ensureHaki()
 end
 
 local lastToolActivate = 0
+local lastMeleeBuff = 0
+local MELEE_M1_BUFF_TOOLS = {
+    ["Black Leg"] = "V",
+    ["Dark Step"] = "V",
+    ["Death Step"] = "V",
+}
 local function attackTarget(mob)
     if not mob or not mob.Parent then return end
     local mHrp = mob:FindFirstChild("HumanoidRootPart") or mob.PrimaryPart
@@ -698,6 +704,21 @@ local function attackTarget(mob)
             end)
         end
     end
+    if activeWeapon == "Melee" and tool and MELEE_M1_BUFF_TOOLS[tool.Name] and os.clock() - lastMeleeBuff >= 10 then
+        local buffKey = MELEE_M1_BUFF_TOOLS[tool.Name]
+        if isSkillUnlockedAndReady(tool, buffKey) then
+            lastMeleeBuff = os.clock()
+            task.spawn(function()
+                pcall(function()
+                    local kc = Enum.KeyCode[buffKey]
+                    VirtualInputManager:SendKeyEvent(true, kc, false, game)
+                    task.wait(0.06)
+                    VirtualInputManager:SendKeyEvent(false, kc, false, game)
+                end)
+            end)
+        end
+    end
+
     if tool and os.clock() - lastToolActivate >= 0.08 then
         lastToolActivate = os.clock()
         pcall(function() tool:Activate() end)
@@ -3117,6 +3138,9 @@ task.spawn(function()
                     end
                 end
                 if bestQ then
+                    if bestQ.Quest == "SkyExp1Quest" and bestQ.Level == 1 then
+                        bestQ.NPC = Vector3.new(-4309, 1086, -556)
+                    end
                     local liveSpawn = getLiveSpawnPos(bestQ.Mob, bestQ.Spawn)
 
                     -- Check if the island boss is spawned first; if enough level, accept Boss Quest before killing it

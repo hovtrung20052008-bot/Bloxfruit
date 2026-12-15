@@ -32,7 +32,7 @@ GameData.Quests = {
     {Region = 1, Min = 325,  Max = 374,  Mob = "Military Spy",        Quest = "MagmaQuest",        Level = 2, NPC = Vector3.new(-5316, 12, 8517),   Spawn = Vector3.new(-5802, 86, 8828)},
     {Region = 1, Min = 375,  Max = 399,  Mob = "Fishman Warrior",     Quest = "FishmanQuest",      Level = 1, NPC = Vector3.new(61123, 19, 1569),   Spawn = Vector3.new(60716, 25, 1285)},
     {Region = 1, Min = 400,  Max = 449,  Mob = "Fishman Commando",    Quest = "FishmanQuest",      Level = 2, NPC = Vector3.new(61123, 19, 1569),   Spawn = Vector3.new(61873, 25, 1464)},
-    {Region = 1, Min = 450,  Max = 474,  Mob = "God's Guard",         Quest = "SkyExp1Quest",      Level = 1, NPC = Vector3.new(-4721, 845, -1953), Spawn = Vector3.new(-4235, 1089, -267)},
+    {Region = 1, Min = 450,  Max = 474,  Mob = "God's Guard",         Quest = "SkyExp1Quest",      Level = 1, NPC = Vector3.new(-4309, 1086, -556), Spawn = Vector3.new(-4235, 1089, -267)},
     {Region = 1, Min = 475,  Max = 524,  Mob = "Shanda",              Quest = "SkyExp1Quest",      Level = 2, NPC = Vector3.new(-7861, 5545, -380), Spawn = Vector3.new(-6040, 5468, 1734)},
     {Region = 1, Min = 525,  Max = 549,  Mob = "Royal Squad",         Quest = "SkyExp2Quest",      Level = 1, NPC = Vector3.new(-7903, 5636, -1412),Spawn = Vector3.new(-6690, 5551, 1318)},
     {Region = 1, Min = 550,  Max = 624,  Mob = "Royal Soldier",       Quest = "SkyExp2Quest",      Level = 2, NPC = Vector3.new(-7903, 5636, -1412),Spawn = Vector3.new(-7176, 5541, 947)},
