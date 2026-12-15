@@ -80,6 +80,7 @@ local Config = {
     SelectedPuzzle    = "Jungle 5-Button & Saber Puzzle",
     RunPuzzle         = false,
     AutoAllPuzzles    = false,
+    AutoSaber         = false,
     AutoSecondSea     = false,
     AutoThirdSea      = false,
     LegacyRoutine     = "Bartilo", -- "Bartilo" | "Rip Indra" | "Factory" | "Shanks" | "Cake Prince" | "Auto Law" | "Phoenix"
@@ -1229,6 +1230,7 @@ addButton(tabMain, "Apply x2 EXP Codes", function()
     notify("2x EXP Codes", "Checked " .. #codes .. " codes (" .. applied .. " newly redeemed).")
 end)
 addToggle(tabMain, "Auto Superhuman / Style Path", "AutoSuperhuman")
+addToggle(tabMain, "Auto Saber Sword (Lv.200+)", "AutoSaber")
 addToggle(tabMain, "Auto Second Sea (Lv.700 Chain)", "AutoSecondSea")
 addToggle(tabMain, "Auto Third Sea (Lv.1500 Chain)", "AutoThirdSea")
 addDropdown(tabMain, "Legacy / Boss Routine", {"Bartilo", "Rip Indra", "Factory", "Shanks", "Cake Prince", "Auto Law", "Phoenix"}, "LegacyRoutine")
@@ -1401,6 +1403,7 @@ local SHOP_CATALOG = {
         ["Dual-Headed Blade"] = {Sea = 1, MinLv = 1,   Beli = 400000,  Frags = 0, Pos = Vector3.new(-4918, 42, 4340),   Args = {"BuyItem", "Dual-Headed Blade"}},
         ["Soul Cane"]         = {Sea = 1, MinLv = 1,   Beli = 750000,  Frags = 0, Pos = Vector3.new(-5379, 13, 8485),   Args = {"BuyItem", "Soul Cane"}},
         ["Bisento"]           = {Sea = 1, MinLv = 1,   Beli = 1200000, Frags = 0, Pos = Vector3.new(-4955, 295, -2640), Args = {"BuyItem", "Bisento"}},
+        ["Saber"]             = {Sea = 1, MinLv = 200, Beli = 0,       Frags = 0, ReqSaberPuzzle = true, QuestRewardOnly = true},
         ["True Triple Katana"]= {Sea = 2, MinLv = 850, Beli = 2000000, Frags = 0, Pos = Vector3.new(-12550, 337, -7505),Args = {"MysteriousMan", "2"}, PreSwords = {"Saddi", "Shisui", "Wando"}, PreMastery = 300},
     },
     Item = {
@@ -1472,6 +1475,14 @@ local function setShopHelper(goal, key, val)
 end
 
 local function travelAndInvokeBuy(itemName, entry)
+    if entry.QuestRewardOnly then
+        local owned = findOwnedToolByName(itemName) or getInventoryItemInfo(itemName)
+        if owned then
+            pcall(function() CommF_:InvokeServer("LoadItem", itemName) end)
+            return true, "Unlocked"
+        end
+        return false, "Kill Saber Expert after puzzle to receive Saber"
+    end
     if entry.Pos then
         statusText = "Moving to Seller: " .. itemName
         local deadline = os.clock() + 30
@@ -1824,7 +1835,7 @@ end)
 addDropdown(tabStatsShop, "Melee Style", {"Dark Step", "Electric", "Water Kung Fu", "Dragon Breath", "Superhuman", "Death Step", "Sharkman Karate", "Electric Claw", "Dragon Talon", "Godhuman"}, "SelectedShopMelee", function(v) previewShopItem("Melee", v) end)
 addButton(tabStatsShop, "Buy Selected Melee", function() tryRemoteBuy("Melee", Config.SelectedShopMelee) end)
 
-addDropdown(tabStatsShop, "Sword", {"Katana", "Cutlass", "Dual Katana", "Iron Mace", "Shark Saw", "Triple Katana", "Pipe", "Dual-Headed Blade", "Soul Cane", "Bisento", "True Triple Katana"}, "SelectedShopSword", function(v) previewShopItem("Sword", v) end)
+addDropdown(tabStatsShop, "Sword", {"Katana", "Cutlass", "Dual Katana", "Iron Mace", "Shark Saw", "Triple Katana", "Pipe", "Dual-Headed Blade", "Soul Cane", "Bisento", "Saber", "True Triple Katana"}, "SelectedShopSword", function(v) previewShopItem("Sword", v) end)
 addButton(tabStatsShop, "Buy Selected Sword", function() tryRemoteBuy("Sword", Config.SelectedShopSword) end)
 
 addDropdown(tabStatsShop, "Gun / Haki / Item", {"Buso Haki", "Geppo", "Soru", "Observation Haki", "Slingshot", "Musket", "Flintlock", "Refined Slingshot", "Refined Flintlock", "Cannon", "Kabucha"}, "SelectedShopItem", function(v) previewShopItem("Item", v) end)
@@ -2159,7 +2170,7 @@ task.spawn(function()
                     return (ok and type(res) == "table") and res or {}
                 end
                 local function activeFlag()
-                    return alive and (Config.RunPuzzle or Config.AutoAllPuzzles or Config.RunSecretQuest or Config.AutoAllSecretQuests)
+                    return alive and (Config.RunPuzzle or Config.AutoAllPuzzles or Config.RunSecretQuest or Config.AutoAllSecretQuests or Config.AutoSaber)
                 end
                 local function flyTo(pos, label)
                     local deadline = os.clock() + 30
@@ -2518,6 +2529,28 @@ task.spawn(function()
                 stopTween()
             end
 
+            if Config.AutoSaber then
+                worked = true
+                if findOwnedToolByName("Saber") or getInventoryItemInfo("Saber") then
+                    Config.AutoSaber = false
+                    pcall(function() CommF_:InvokeServer("LoadItem", "Saber") end)
+                    notify("Auto Saber", "Saber Sword obtained & equipped!")
+                    for _, r in ipairs(toggleRefreshers) do pcall(r) end
+                elseif detectedRegion ~= 1 then
+                    Config.AutoSaber = false
+                    notify("Auto Saber", "Saber Puzzle is in Sea 1!")
+                    for _, r in ipairs(toggleRefreshers) do pcall(r) end
+                elseif lvl >= 200 then
+                    runSaberPuzzle()
+                    if findOwnedToolByName("Saber") or getInventoryItemInfo("Saber") then
+                        Config.AutoSaber = false
+                        notify("Auto Saber", "Saber Sword unlocked!")
+                        for _, r in ipairs(toggleRefreshers) do pcall(r) end
+                    end
+                    return
+                end
+            end
+
             if Config.RunPuzzle or Config.AutoAllPuzzles then
                 worked = true
                 local targetPZ = nil
@@ -2609,7 +2642,17 @@ task.spawn(function()
                     if core then tweenTo(core.HumanoidRootPart.CFrame * CFrame.new(0, 12, 0)); attackTarget(core) end
                 elseif r == "Shanks" then
                     local b = findNearestEnemy("Saber Expert")
-                    if b then tweenTo(b.HumanoidRootPart.CFrame * CFrame.new(0, 15, 0)); attackTarget(b) end
+                    if b then
+                        tweenTo(b.HumanoidRootPart.CFrame * CFrame.new(0, 15, 0))
+                        attackTarget(b)
+                    else
+                        local okP, prog = pcall(function() return CommF_:InvokeServer("ProQuestProgress") end)
+                        if not (okP and type(prog) == "table" and prog.KilledShanks == true) then
+                            Config.SelectedPuzzle = "Jungle 5-Button & Saber Puzzle"
+                            Config.RunPuzzle = true
+                            for _, rf in ipairs(toggleRefreshers) do pcall(rf) end
+                        end
+                    end
                 elseif r == "Cake Prince" then
                     local b = findNearestEnemy("Cake Prince")
                     if b then tweenTo(b.HumanoidRootPart.CFrame * CFrame.new(0, 18, 0)); attackTarget(b) end
