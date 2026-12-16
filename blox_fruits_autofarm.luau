@@ -1574,9 +1574,9 @@ Instance.new("UICorner", shopGoalLbl).CornerRadius = UDim.new(0, 6)
 
 local SHOP_CATALOG = {
     Melee = {
-        ["Dark Step"]       = {Sea = 1, MinLv = 1,    Beli = 150000,  Frags = 0,    Pos = Vector3.new(-1179, 14, 3832),     NpcName = "Dark Step Teacher",     Args = {"BuyBlackLeg"},       Guide = "Sea 1 Pirate Village | 150k Beli -> Dark Step Teacher"},
+        ["Dark Step"]       = {Sea = 1, MinLv = 1,    Beli = 150000,  Frags = 0,    Pos = Vector3.new(-991, 26, 4025),      NpcName = "Dark Step Teacher",     Args = {"BuyBlackLeg"},       Guide = "Sea 1 Pirate Village | 150k Beli -> Dark Step Teacher"},
         ["Electric"]        = {Sea = 1, MinLv = 1,    Beli = 500000,  Frags = 0,    Pos = Vector3.new(-4629, 12, -356),     NpcName = "Mad Scientist",         Args = {"BuyElectro"},        QuestType = "LightningBolt", Guide = "Sea 1 Skylands | Talk to Mad Scientist -> Break Storm Cloud for Lightning Bolt -> 500k Beli"},
-        ["Water Kung Fu"]   = {Sea = 1, MinLv = 1,    Beli = 750000,  Frags = 0,    Pos = Vector3.new(61569, 18, 1020),     NpcName = "Water Kung-Fu Teacher", Args = {"BuyFishmanKarate"},  Guide = "Sea 1 Underwater City | 750k Beli -> Water Kung-Fu Teacher"},
+        ["Water Kung Fu"]   = {Sea = 1, MinLv = 1,    Beli = 750000,  Frags = 0,    Pos = Vector3.new(61715, 53, 872),      NpcName = "Water Kung-fu Teacher", Args = {"BuyFishmanKarate"},  Guide = "Sea 1 Underwater City | 750k Beli -> Water Kung-fu Teacher"},
         ["Dragon Breath"]   = {Sea = 2, MinLv = 700,  Beli = 0,       Frags = 1500, Pos = Vector3.new(708, 185, 650),       NpcName = "Sabi",                  Args = {"BlackbeardReward", "DragonClaw", "2"}, Guide = "Sea 2 Kingdom of Rose | 1.5k Frags -> Sabi"},
         ["Superhuman"]      = {Sea = 2, MinLv = 700,  Beli = 3000000, Frags = 0,    Pos = Vector3.new(1375, 247, -5187),    NpcName = "Martial Arts Master",   Args = {"BuySuperhuman"},     PreStyles = {"Dark Step", "Electric", "Water Kung Fu", "Dragon Breath"}, PreMastery = 300, Guide = "Sea 2 Snow Mountain | 3M Beli + 300 Mastery on 4 Sea1/2 Styles"},
         ["Death Step"]      = {Sea = 2, MinLv = 700,  Beli = 2500000, Frags = 5000, Pos = Vector3.new(6350, 297, -6788),    NpcName = "Phoeyu, the Reformed",  Args = {"BuyDeathStep"},      PreStyles = {"Dark Step"}, PreMastery = 400, QuestType = "LibraryKey", Guide = "Sea 2 Ice Castle | Dark Step 400 + Library Key (Awakened Ice Admiral) + 2.5M Beli + 5k Frags"},
@@ -1604,7 +1604,7 @@ local SHOP_CATALOG = {
         ["Buso Haki"]         = {Sea = 1, MinLv = 1,   Beli = 25000,   Frags = 0,    Pos = Vector3.new(1352, 27, -1336),   Args = {"BuyHaki", "Buso"}},
         ["Geppo"]             = {Sea = 1, MinLv = 1,   Beli = 10000,   Frags = 0,    Pos = Vector3.new(1352, 27, -1336),   Args = {"BuyHaki", "Geppo"}},
         ["Soru"]              = {Sea = 1, MinLv = 1,   Beli = 100000,  Frags = 0,    Pos = Vector3.new(1352, 27, -1336),   Args = {"BuyHaki", "Soru"}},
-        ["Observation Haki"]  = {Sea = 1, MinLv = 300, Beli = 750000,  Frags = 0,    Pos = Vector3.new(-7894, 5545, -380), Args = {"KenTalk", "Buy"}, ReqSaberPuzzle = true},
+        ["Observation Haki"]  = {Sea = 1, MinLv = 300, Beli = 750000,  Frags = 0,    Pos = Vector3.new(-7375, 5791, 383),  NpcName = "Instinct Teacher", Args = {"KenTalk", "Buy"}, ReqSaberPuzzle = true},
         ["Slingshot"]         = {Sea = 1, MinLv = 1,   Beli = 5000,    Frags = 0,    Pos = Vector3.new(-1135, 14, 3832),   Args = {"BuyItem", "Slingshot"}},
         ["Musket"]            = {Sea = 1, MinLv = 1,   Beli = 8000,    Frags = 0,    Pos = Vector3.new(-1135, 14, 3832),   Args = {"BuyItem", "Musket"}},
         ["Flintlock"]         = {Sea = 1, MinLv = 1,   Beli = 10500,   Frags = 0,    Pos = Vector3.new(-4918, 42, 4340),   Args = {"BuyItem", "Flintlock"}},
@@ -1713,10 +1713,18 @@ local function travelAndInvokeBuy(itemName, entry, goal)
             if not hrp then break end
             local dest = entry.Pos
             if entry.NpcName then
-                local npcs = workspace:FindFirstChild("NPCs")
-                local npc = npcs and npcs:FindFirstChild(entry.NpcName)
-                local nHrp = npc and npc:FindFirstChild("HumanoidRootPart")
-                if nHrp then dest = nHrp.Position end
+                local targetLow = string.lower(entry.NpcName)
+                for _, folder in ipairs({workspace:FindFirstChild("NPCs"), ReplicatedStorage:FindFirstChild("NPCs")}) do
+                    if folder then
+                        for _, npc in ipairs(folder:GetChildren()) do
+                            if string.lower(npc.Name) == targetLow then
+                                local nHrp = npc:FindFirstChild("HumanoidRootPart") or npc.PrimaryPart
+                                if nHrp then dest = nHrp.Position; break end
+                            end
+                        end
+                    end
+                    if dest ~= entry.Pos then break end
+                end
             end
             if (hrp.Position - dest).Magnitude <= 10 then break end
             if not enterPortalIfNeeded(dest) then
