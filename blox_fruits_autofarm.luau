@@ -4389,12 +4389,13 @@ task.spawn(function()
                         if chip and myHum and chip.Parent == LocalPlayer.Character then
                             pcall(function() myHum:UnequipTools() end)
                         end
-                        if not chip and lvl >= 1100 and (os.clock() - (getgenv()._lastRaidChipTry or 0)) >= 3 then
+                        if not chip and lvl >= 1100 and (os.clock() - (getgenv()._lastRaidChipTry or 0)) >= 4 then
                             getgenv()._lastRaidChipTry = os.clock()
                             local okBuy, resBuy = pcall(function() return CommF_:InvokeServer("RaidsNpc", "Select", Config.SelectedRaid) end)
                             task.wait(0.2)
                             chip = findOwnedToolByName("Microchip")
                             if not chip then
+                                getgenv()._raidChipCooldownMsg = (type(resBuy) == "string" and resBuy ~= "") and resBuy or nil
                                 -- Bypass 2-hour Beli/Frag cooldown by trading a physical fruit (Backpack or cheap Inventory fruit)
                                 local physFruit = nil
                                 for _, cont in ipairs({LocalPlayer.Character, LocalPlayer:FindFirstChild("Backpack")}) do
@@ -4437,8 +4438,7 @@ task.spawn(function()
                                     end
                                 end
                                 if not physFruit and not (Config.SelectedRaid == "Phoenix" or Config.SelectedRaid == "Dough") and getDataVal("Beli", 0) >= 250000 then
-                                    -- Try rolling a cheap fruit from Zioles (Cousin) to bypass the 2h cooldown
-                                    if (os.clock() - (getgenv()._lastRaidGachaTry or 0)) >= 10 then
+                                    if (os.clock() - (getgenv()._lastRaidGachaTry or 0)) >= 15 then
                                         getgenv()._lastRaidGachaTry = os.clock()
                                         pcall(function() CommF_:InvokeServer("Cousin", "Buy") end)
                                         task.wait(0.35)
@@ -4462,7 +4462,13 @@ task.spawn(function()
                                     pcall(function() CommF_:InvokeServer("RaidsNpc", "Select", Config.SelectedRaid) end)
                                     task.wait(0.2)
                                     chip = findOwnedToolByName("Microchip")
+                                    if chip then getgenv()._raidChipCooldownMsg = nil end
+                                elseif getgenv()._raidChipCooldownMsg and (os.clock() - (getgenv()._lastRaidCdNotify or 0)) >= 20 then
+                                    getgenv()._lastRaidCdNotify = os.clock()
+                                    notify("Raid Cooldown", "Server 2h chip cooldown active (no spare physical fruit). Waiting in Raid Tube for host or fruit.")
                                 end
+                            else
+                                getgenv()._raidChipCooldownMsg = nil
                             end
                         end
                         local lobbyPos = (detectedRegion == 3) and Vector3.new(-5017, 314, -2823) or Vector3.new(-6520, 317, -4654)
@@ -4471,7 +4477,13 @@ task.spawn(function()
                         if detectedRegion == 2 and r2 and r2:FindFirstChild("MainRaid") and r2.MainRaid:FindFirstChild("Color") then
                             lobbyPos = r2.MainRaid.Color.Position + Vector3.new(0, 2, 0)
                         end
-                        statusText = chip and "Raid: Ready in Lobby (Tube/Platform)" or (lvl >= 1100 and ("Raid: Buying " .. Config.SelectedRaid .. " Chip") or "Raid: Waiting for Host (Lv.700+)")
+                        if chip then
+                            statusText = "Raid: Chip Ready -> Starting in Tube"
+                        elseif getgenv()._raidChipCooldownMsg then
+                            statusText = "Raid: 2h Cooldown (Need Fruit / Host)"
+                        else
+                            statusText = (lvl >= 1100 and ("Raid: Buying " .. Config.SelectedRaid .. " Chip") or "Raid: Waiting in Tube for Host (Lv.700+)")
+                        end
                         if tweenTo(CFrame.new(lobbyPos)) and chip then
                             -- Trigger Raid Start Button (RaidSummon2.Button.Main or CastleOnTheSea start button)
                             local startBtn = r2 and r2:FindFirstChild("Button") and r2.Button:FindFirstChild("Main")
