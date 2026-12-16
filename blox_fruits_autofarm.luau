@@ -146,6 +146,14 @@ local Config = {
     FPSBoost          = false,
     AntiAFK           = true,
     HideUIKey         = "RightShift",
+
+    -- Raced (V1/V2/V3 + Reroll + Unlocks + Draco)
+    SelectedTargetRace = "Shark",
+    AutoRaceReroll     = false,
+    AutoUnlockRace     = false,
+    AutoRaceV2         = false,
+    AutoRaceV3         = false,
+    AutoRaceV3Ability  = false,
 }
 getgenv().BloxHubConfig = Config
 
@@ -1328,6 +1336,7 @@ end
 --==============================================================================
 local tabMain      = createTab("Main / Farming")
 local tabEventMain = createTab("Event Main")
+local tabRaced     = createTab("Raced")
 local tabStatsShop = createTab("Stats & Shop")
 local tabSeaRaid   = createTab("Sea Events / Raids")
 local tabPvP       = createTab("PvP / Killing")
@@ -2440,6 +2449,142 @@ addButton(tabStatsShop, "Buy Selected Sword", function() tryRemoteBuy("Sword", C
 
 addDropdown(tabStatsShop, "Gun / Haki / Item", {"Buso Haki", "Geppo", "Soru", "Observation Haki", "Slingshot", "Musket", "Flintlock", "Refined Slingshot", "Refined Flintlock", "Cannon", "Kabucha"}, "SelectedShopItem", function(v) previewShopItem("Item", v) end)
 addButton(tabStatsShop, "Buy Selected Item", function() tryRemoteBuy("Item", Config.SelectedShopItem) end)
+
+-- 2B. RACED (RACES V1/V2/V3, REROLL, QUEST UNLOCKS, DRACO)
+local RACE_ALIAS = {
+    Mink = "Rabbit", Fishman = "Shark", Skypiean = "Angel",
+    Human = "Human", Rabbit = "Rabbit", Shark = "Shark", Angel = "Angel",
+    Ghoul = "Ghoul", Cyborg = "Cyborg", Draco = "Draco",
+}
+local STARTING_RACES = { Human = true, Rabbit = true, Shark = true, Angel = true }
+local RACE_ORDER = { "Human", "Rabbit", "Shark", "Angel", "Ghoul", "Cyborg", "Draco" }
+local RACE_INFO = {
+    Human = {
+        Obtain = "Starting / Reroll (62.5%)",
+        V2Title = "The Unleashed", V2Cost = "500k Beli",
+        V2Summary = "Higher speed, 2x Flash Step range (10s CD), +1 Instinct dodge, longer dash, +10% melee atk speed",
+        V3Quest = "Defeat Diamond, Jeremy & Orbitus (Sea 2)", V3Cost = "2M Beli",
+        V3Ability = "Last Resort (T, 6s, 30s CD): Damage scales up as HP drops",
+    },
+    Rabbit = {
+        Obtain = "Starting / Reroll (12.5%)",
+        V2Title = "Unmatched Speed", V2Cost = "500k Beli",
+        V2Summary = "2x movement speed, longer dash, dash energy cost 30 -> 15",
+        V3Quest = "Collect 30 chests anywhere in Sea 2", V3Cost = "2M Beli",
+        V3Ability = "Agility (T, 6.5s, 30s CD): 4x movement speed",
+    },
+    Shark = {
+        Obtain = "Starting / Reroll (12.5%)",
+        V2Title = "Sea Monster", V2Cost = "500k Beli",
+        V2Summary = "Faster in/out of water, water immunity (0 HP loss as fruit user)",
+        V3Quest = "Kill 1 naturally spawned Sea Beast (summoned don't count)", V3Cost = "2M Beli",
+        V3Ability = "Water Body (T, 4.5s, 30s CD): ~70% damage reduction",
+    },
+    Angel = {
+        Obtain = "Starting / Reroll (12.5%)",
+        V2Title = "Sacred Warrior", V2Cost = "500k Beli",
+        V2Summary = "+1 air jump, higher first air jump, -20% air jump energy cost",
+        V3Quest = "Kill another player who has the Angel race", V3Cost = "2M Beli",
+        V3Ability = "Heavenly Blood (T, 4.5s, 30s CD): Heal ~14% max HP + 15% defense",
+    },
+    Ghoul = {
+        Obtain = "Quest: Experimic (100 Ectoplasm + Hellfire Torch)",
+        V2Title = "The Ghoul", V2Cost = "500k Beli",
+        V2Summary = "Melee life leech: 25% vs players, 5% vs NPCs",
+        V3Quest = "Kill 5 players in Sea 2 (same server, same target counts)", V3Cost = "2M Beli",
+        V3Ability = "Heightened Senses (T, 8s, 30s CD): +5% dmg, +20% spd, +15% def, faster CDs",
+    },
+    Cyborg = {
+        Obtain = "Quest: Core Brain + 2,500 Frags",
+        V2Title = "The Cyborg", V2Cost = "500k Beli",
+        V2Summary = "10% less dmg from melee/sword/gun, 15% dmg taken -> energy (no speed buff)",
+        V3Quest = "Show Arowe any physical fruit (kept by player)", V3Cost = "2M Beli",
+        V3Ability = "Energy Core (T, 6.5s, 30s CD): +30% def + AoE lightning tick + Instinct break",
+    },
+    Draco = {
+        Obtain = "Quest: Dragon Wizard (Sea 3 Dragon Dojo)",
+        V2Title = "Elder Wyrm", V2Cost = "1M Beli (5 Fire Flowers, Lv.2000+)",
+        V2Summary = "Fiery Flight (~5s hold jump), small dash boost, explosive Flash Step + wings",
+        V3Quest = "Horned Man 5-boss chain + Terrorshark (>=10% dmg)", V3Cost = "3M Beli",
+        V3Ability = "Primordial Reign (T, 10s, 30s CD): +15% dmg/spd aura, -15% enemy spd + soft-stun, burn Flash Step",
+    },
+}
+
+local function getCurrentRaceName()
+    local d = LocalPlayer:FindFirstChild("Data")
+    local r = d and d:FindFirstChild("Race")
+    local raw = (r and tostring(r.Value)) or "Human"
+    return RACE_ALIAS[raw] or raw, raw
+end
+
+addSection(tabRaced, "Race Status & Target Selection")
+local raceStatusLbl = Instance.new("TextLabel")
+raceStatusLbl.Size = UDim2.new(1, -4, 0, 74)
+raceStatusLbl.BackgroundColor3 = Color3.fromRGB(27, 32, 44)
+raceStatusLbl.Font = Enum.Font.Gotham
+raceStatusLbl.TextSize = 11
+raceStatusLbl.TextColor3 = Color3.fromRGB(165, 225, 255)
+raceStatusLbl.TextXAlignment = Enum.TextXAlignment.Left
+raceStatusLbl.TextYAlignment = Enum.TextYAlignment.Top
+raceStatusLbl.TextWrapped = true
+raceStatusLbl.Parent = tabRaced
+Instance.new("UICorner", raceStatusLbl).CornerRadius = UDim.new(0, 6)
+
+local function refreshRaceStatusLabel()
+    local curRace, rawRace = getCurrentRaceName()
+    local info = RACE_INFO[Config.SelectedTargetRace] or RACE_INFO.Human
+    raceStatusLbl.Text = string.format(
+        "  Equipped: %s (%s) | Target: %s [%s]\n  V2 (%s %s): %s\n  V3 (%s): %s | %s",
+        curRace, rawRace, Config.SelectedTargetRace, info.Obtain,
+        info.V2Title, info.V2Cost, info.V2Summary,
+        info.V3Cost, info.V3Quest, info.V3Ability
+    )
+end
+refreshRaceStatusLabel()
+
+addDropdown(tabRaced, "Target Race", RACE_ORDER, "SelectedTargetRace", function() refreshRaceStatusLabel() end)
+addToggle(tabRaced, "Auto Reroll Starting Race (3,000 Frags)", "AutoRaceReroll")
+addToggle(tabRaced, "Auto Unlock Quest Race (Ghoul / Cyborg / Draco)", "AutoUnlockRace")
+addButton(tabRaced, "Reroll Race Once (3,000 Frags)", function()
+    local ok, res = pcall(function() return CommF_:InvokeServer("BlackbeardReward", "Reroll", "2") end)
+    task.wait(0.25)
+    refreshRaceStatusLabel()
+    local cur = getCurrentRaceName()
+    notify("Raced", ok and ("Rerolled -> " .. cur) or ("Reroll failed: " .. tostring(res)))
+end)
+
+addSection(tabRaced, "Race V2 & V3 Evolution (Alchemist / Arowe / Dragon Wizard)")
+addToggle(tabRaced, "Auto Race V2 (Flower Quest / Draco Fire Flowers)", "AutoRaceV2")
+addToggle(tabRaced, "Auto Race V3 (Arowe Quest / Draco Ancient Flame)", "AutoRaceV3")
+addToggle(tabRaced, "Auto Activate V3 Ability (T Key, 30s Universal CD)", "AutoRaceV3Ability")
+
+addButton(tabRaced, "Talk to Alchemist (Sea 2 V2 - Green Zone)", function()
+    if detectedRegion ~= 2 then notify("Raced", "Alchemist is in Sea 2 (Green Zone)!"); return end
+    pcall(function() CommF_:InvokeServer("Alchemist", "1") end)
+    local ok, res = pcall(function() return CommF_:InvokeServer("Alchemist", "2") end)
+    notify("Raced", "Alchemist response: " .. tostring(res or ok))
+end)
+addButton(tabRaced, "Talk to Arowe (Sea 2 V3 - Diamond Room)", function()
+    if detectedRegion ~= 2 then notify("Raced", "Arowe is in Sea 2 (Diamond Plateau)!"); return end
+    pcall(function() CommF_:InvokeServer("Wenlocktoad", "1") end)
+    local ok, res = pcall(function() return CommF_:InvokeServer("Wenlocktoad", "2") end)
+    notify("Raced", "Arowe response: " .. tostring(res or ok))
+end)
+addButton(tabRaced, "Talk to Dragon Wizard (Sea 3 Draco V2/V3)", function()
+    if detectedRegion ~= 3 then notify("Raced", "Dragon Wizard is in Sea 3 (Hydra Dragon Dojo)!"); return end
+    local ok, res = pcall(function() return CommF_:InvokeServer("DragonWizard", "Check") end)
+    notify("Raced", "Dragon Wizard: " .. tostring(res or ok))
+end)
+
+addSection(tabRaced, "All 7 Races Reference (Click to Select)")
+for _, rName in ipairs(RACE_ORDER) do
+    local rInfo = RACE_INFO[rName]
+    addButton(tabRaced, string.format("%s (%s) | V2: %s -> V3: %s", rName, rInfo.Obtain, rInfo.V2Title, rInfo.V3Cost), function()
+        Config.SelectedTargetRace = rName
+        refreshRaceStatusLabel()
+        notify("Raced", "Selected target race: " .. rName)
+    end)
+end
 
 -- 2. SEA EVENTS / RAIDING
 addSection(tabSeaRaid, "Raids & Awakening")
@@ -4227,6 +4372,256 @@ if type(hookmetamethod) == "function" and type(getnamecallmethod) == "function" 
         return oldNamecall(self, ...)
     end)
 end
+
+-- Raced Automation Loop (V3 Ability T Key, Reroll, Quest Race Unlocks, V2 Flower Quest, V3 Arowe / Draco)
+local lastRaceV3T = 0
+local alchemistPos = Vector3.new(-2777, 73, -3570)
+local arowePos = Vector3.new(-1975, 123, -1575)
+local experimicPos = Vector3.new(916, 125, 32970)
+local dragonWizardPos = Vector3.new(5662, 1211, 865)
+local raceV2Accepted = false
+local raceV3Accepted = false
+
+task.spawn(function()
+    while alive do
+        pcall(function()
+            -- Auto V3 Ability (T Key, 30s universal cooldown)
+            if Config.AutoRaceV3Ability and (os.clock() - lastRaceV3T) >= 30.5 then
+                if Config.AutoFarmLevel or Config.AutoBossOnly or Config.AutoBounty or Config.AutoRaid then
+                    lastRaceV3T = os.clock()
+                    pcall(function()
+                        VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.T, false, game)
+                        task.wait(0.06)
+                        VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.T, false, game)
+                    end)
+                end
+            end
+
+            -- Auto Race Reroll (Starting races only: Human, Rabbit, Shark, Angel)
+            if Config.AutoRaceReroll then
+                local curRace = getCurrentRaceName()
+                if curRace == Config.SelectedTargetRace then
+                    Config.AutoRaceReroll = false
+                    refreshRaceStatusLabel()
+                    refreshAllToggles()
+                    notify("Raced", "Rerolled target race: " .. curRace .. "!")
+                elseif not STARTING_RACES[Config.SelectedTargetRace] then
+                    Config.AutoRaceReroll = false
+                    refreshAllToggles()
+                    notify("Raced", Config.SelectedTargetRace .. " is a quest race, not in reroll! Use Auto Unlock Quest Race.")
+                elseif getDataVal("Fragments", 0) >= 3000 then
+                    pcall(function() CommF_:InvokeServer("BlackbeardReward", "Reroll", "2") end)
+                    task.wait(0.5)
+                    refreshRaceStatusLabel()
+                else
+                    statusText = "Raced: Need 3,000 Frags for Reroll"
+                end
+            end
+
+            -- Auto Unlock Quest Race (Ghoul / Cyborg / Draco)
+            if Config.AutoUnlockRace then
+                local curRace = getCurrentRaceName()
+                local tgt = Config.SelectedTargetRace
+                if curRace == tgt then
+                    Config.AutoUnlockRace = false
+                    refreshAllToggles()
+                    notify("Raced", "Unlocked & equipped " .. tgt .. "!")
+                elseif tgt == "Ghoul" and detectedRegion == 2 then
+                    local okE, ecto = pcall(function() return CommF_:InvokeServer("Ectoplasm", "Check") end)
+                    local torch = findOwnedToolByName("Hellfire Torch")
+                    if (okE and tonumber(ecto) and tonumber(ecto) >= 100) and torch then
+                        statusText = "Raced: Buying Ghoul from Experimic"
+                        if tweenTo(CFrame.new(experimicPos + Vector3.new(0, 3, 0))) then
+                            pcall(function() CommF_:InvokeServer("Ectoplasm", "Buy", 3) end)
+                        end
+                    elseif not torch and findNearestEnemy("Cursed Captain") then
+                        local cc = findNearestEnemy("Cursed Captain")
+                        statusText = "Raced: Killing Cursed Captain (Hellfire Torch)"
+                        if cc and cc:FindFirstChild("HumanoidRootPart") and tweenTo(CFrame.new(cc.HumanoidRootPart.Position + Vector3.new(0, Config.FarmHeight, 0))) then
+                            attackTarget(cc)
+                        end
+                    else
+                        statusText = "Raced: Farming Ectoplasm at Cursed Ship"
+                        local shipMob = findNearestEnemy("Ship Deckhand") or findNearestEnemy("Ship Engineer") or findNearestEnemy("Ship Steward") or findNearestEnemy("Ship Officer")
+                        if shipMob and shipMob:FindFirstChild("HumanoidRootPart") then
+                            if tweenTo(CFrame.new(shipMob.HumanoidRootPart.Position + Vector3.new(0, Config.FarmHeight, 0))) then
+                                bringMobs(shipMob.Name, shipMob.HumanoidRootPart.Position)
+                                attackTarget(shipMob)
+                            end
+                        else
+                            tweenTo(CFrame.new(Vector3.new(1185, 125, 32979)))
+                        end
+                    end
+                elseif tgt == "Cyborg" and detectedRegion == 2 then
+                    statusText = "Raced: Cyborg Puzzle / Order Boss"
+                    local order = findNearestEnemy("Order")
+                    if order and order:FindFirstChild("HumanoidRootPart") then
+                        if tweenTo(CFrame.new(order.HumanoidRootPart.Position + Vector3.new(0, Config.FarmHeight, 0))) then
+                            attackTarget(order)
+                        end
+                    else
+                        pcall(function() CommF_:InvokeServer("CyborgTrainer", "Buy") end)
+                    end
+                elseif tgt == "Draco" and detectedRegion == 3 then
+                    statusText = "Raced: Going to Dragon Wizard (Draco)"
+                    if tweenTo(CFrame.new(dragonWizardPos + Vector3.new(0, 3, 0))) then
+                        pcall(function() CommF_:InvokeServer("DragonWizard", "Check") end)
+                    end
+                end
+            end
+
+            -- Auto Race V2 (Shared Flower Quest in Sea 2 / Fire Flowers for Draco in Sea 3)
+            if Config.AutoRaceV2 then
+                local curRace = getCurrentRaceName()
+                local lv = getDataVal("Level", 1)
+                local beli = getDataVal("Beli", 0)
+                if curRace == "Draco" then
+                    if detectedRegion ~= 3 then
+                        statusText = "Raced V2: Draco V2 requires Sea 3"
+                    elseif lv < 2000 then
+                        statusText = string.format("Raced V2: Draco needs Lv.2000 (%d/2000)", lv)
+                    elseif beli < 1000000 then
+                        statusText = string.format("Raced V2: Draco needs 1M Beli (%d)", beli)
+                    else
+                        local ff = getInventoryItemInfo("Fire Flower")
+                        local count = ff and (ff.Count or 0) or 0
+                        if count >= 5 then
+                            statusText = "Raced V2: Returning to Dragon Wizard"
+                            if tweenTo(CFrame.new(dragonWizardPos + Vector3.new(0, 3, 0))) then
+                                pcall(function() CommF_:InvokeServer("DragonWizard", "UpgradeV2") end)
+                                Config.AutoRaceV2 = false
+                                refreshAllToggles()
+                            end
+                        else
+                            statusText = string.format("Raced V2: Farming Fire Flowers (%d/5)", count)
+                            local e = findNearestEnemy(nil)
+                            if e and e:FindFirstChild("HumanoidRootPart") and tweenTo(CFrame.new(e.HumanoidRootPart.Position + Vector3.new(0, Config.FarmHeight, 0))) then
+                                bringMobs(e.Name, e.HumanoidRootPart.Position)
+                                attackTarget(e)
+                            end
+                        end
+                    end
+                elseif detectedRegion == 2 then
+                    if lv < 850 then
+                        statusText = string.format("Raced V2: Need Lv.850 (%d/850)", lv)
+                    elseif not raceV2Accepted then
+                        statusText = "Raced V2: Talking to Alchemist (Green Zone)"
+                        if tweenTo(CFrame.new(alchemistPos + Vector3.new(0, 3, 0))) then
+                            pcall(function() CommF_:InvokeServer("Alchemist", "1") end)
+                            pcall(function() CommF_:InvokeServer("Alchemist", "2") end)
+                            raceV2Accepted = true
+                        end
+                    else
+                        local f1 = findOwnedToolByName("Flower 1")
+                        local f2 = findOwnedToolByName("Flower 2")
+                        local f3 = findOwnedToolByName("Flower 3")
+                        if f1 and f2 and f3 then
+                            if beli < 500000 then
+                                statusText = "Raced V2: Need 500k Beli to finish at Alchemist"
+                            else
+                                statusText = "Raced V2: Returning Flowers to Alchemist"
+                                if tweenTo(CFrame.new(alchemistPos + Vector3.new(0, 3, 0))) then
+                                    local ok3, res3 = pcall(function() return CommF_:InvokeServer("Alchemist", "3") end)
+                                    notify("Raced V2", "Alchemist: " .. tostring(res3 or ok3))
+                                    raceV2Accepted = false
+                                    Config.AutoRaceV2 = false
+                                    refreshAllToggles()
+                                end
+                            end
+                        else
+                            local targetFlower = (not f1 and workspace:FindFirstChild("Flower1")) or (not f2 and workspace:FindFirstChild("Flower2"))
+                            if targetFlower and targetFlower:IsA("BasePart") and targetFlower.Transparency < 0.9 then
+                                statusText = "Raced V2: Collecting " .. targetFlower.Name
+                                if tweenTo(targetFlower.CFrame) then
+                                    local _, hrp = getChar()
+                                    if hrp and firetouchinterest then
+                                        pcall(function() firetouchinterest(hrp, targetFlower, 0); task.wait(0.05); firetouchinterest(hrp, targetFlower, 1) end)
+                                    end
+                                end
+                            elseif not f3 then
+                                statusText = "Raced V2: Farming Sea 2 NPCs for Yellow Flower"
+                                local e = findNearestEnemy("Swan Pirate") or findNearestEnemy("Mercenary") or findNearestEnemy(nil)
+                                if e and e:FindFirstChild("HumanoidRootPart") and tweenTo(CFrame.new(e.HumanoidRootPart.Position + Vector3.new(0, Config.FarmHeight, 0))) then
+                                    bringMobs(e.Name, e.HumanoidRootPart.Position)
+                                    attackTarget(e)
+                                end
+                            else
+                                statusText = "Raced V2: Waiting for Day/Night Flower spawn"
+                            end
+                        end
+                    end
+                end
+            else
+                raceV2Accepted = false
+            end
+
+            -- Auto Race V3 (Arowe in Sea 2 / Draco Ancient Flame in Sea 3)
+            if Config.AutoRaceV3 then
+                local curRace = getCurrentRaceName()
+                local lv = getDataVal("Level", 1)
+                local beli = getDataVal("Beli", 0)
+                if curRace == "Draco" then
+                    if detectedRegion == 3 then
+                        statusText = "Raced V3: Draco Ancient Flame (Horned Man + Terrorshark)"
+                        if tweenTo(CFrame.new(dragonWizardPos + Vector3.new(0, 3, 0))) then
+                            pcall(function() CommF_:InvokeServer("DragonWizard", "UpgradeV3") end)
+                        end
+                    end
+                elseif detectedRegion == 2 then
+                    if lv < 1000 then
+                        statusText = string.format("Raced V3: Need Lv.1000 (%d/1000)", lv)
+                    elseif beli < 2000000 then
+                        statusText = string.format("Raced V3: Need 2M Beli Ready (%d/2000000)", beli)
+                    elseif not raceV3Accepted then
+                        statusText = "Raced V3: Talking to Arowe (Diamond Room)"
+                        if tweenTo(CFrame.new(arowePos + Vector3.new(0, 3, 0))) then
+                            pcall(function() CommF_:InvokeServer("Wenlocktoad", "1") end)
+                            pcall(function() CommF_:InvokeServer("Wenlocktoad", "2") end)
+                            raceV3Accepted = true
+                        end
+                    else
+                        if curRace == "Human" then
+                            local boss = findNearestEnemy("Diamond") or findNearestEnemy("Jeremy") or findNearestEnemy("Fajita") or findNearestEnemy("Orbitus")
+                            if boss and boss:FindFirstChild("HumanoidRootPart") then
+                                statusText = "Raced V3 (Human): Killing " .. boss.Name
+                                if tweenTo(CFrame.new(boss.HumanoidRootPart.Position + Vector3.new(0, Config.FarmHeight, 0))) then
+                                    attackTarget(boss)
+                                end
+                            else
+                                statusText = "Raced V3 (Human): Waiting for Diamond/Jeremy/Orbitus"
+                            end
+                        elseif curRace == "Rabbit" then
+                            statusText = "Raced V3 (Rabbit): Collecting 30 Sea 2 Chests"
+                            Config.AutoTreasureFruit = true
+                        elseif curRace == "Shark" then
+                            local sb = workspace:FindFirstChild("SeaBeasts") and workspace.SeaBeasts:FindFirstChildWhichIsA("Model")
+                            if sb and sb.PrimaryPart then
+                                statusText = "Raced V3 (Shark): Killing Natural Sea Beast"
+                                tweenTo(sb.PrimaryPart.CFrame * CFrame.new(0, 35, 0))
+                                attackTarget(sb)
+                            else
+                                statusText = "Raced V3 (Shark): Waiting for Natural Sea Beast"
+                            end
+                        elseif curRace == "Cyborg" then
+                            statusText = "Raced V3 (Cyborg): Handing Physical Fruit to Arowe"
+                            if tweenTo(CFrame.new(arowePos + Vector3.new(0, 3, 0))) then
+                                local okW, resW = pcall(function() return CommF_:InvokeServer("Wenlocktoad", "3") end)
+                                notify("Raced V3", "Arowe: " .. tostring(resW or okW))
+                                Config.AutoRaceV3 = false
+                                refreshAllToggles()
+                            end
+                        else
+                            statusText = "Raced V3 (" .. curRace .. "): Hunting Sea 2 Players"
+                        end
+                    end
+                end
+            else
+                raceV3Accepted = false
+            end
+        end)
+        task.wait(0.45)
+    end
+end)
 
 -- Separate Mouse.Hit / Mouse.Target / Mouse.UnitRay Hook for Fruit Skill Aiming
 if type(hookmetamethod) == "function" and not getgenv()._BloxMouseHookedV2 then
