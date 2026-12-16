@@ -1719,8 +1719,9 @@ local function travelAndInvokeBuy(itemName, entry, goal)
                 if nHrp then dest = nHrp.Position end
             end
             if (hrp.Position - dest).Magnitude <= 10 then break end
-            enterPortalIfNeeded(dest)
-            tweenTo(CFrame.new(dest + Vector3.new(0, 3, 0)))
+            if not enterPortalIfNeeded(dest) then
+                tweenTo(CFrame.new(dest + Vector3.new(0, 3, 0)))
+            end
             task.wait(0.15)
         end
         stopTween()
