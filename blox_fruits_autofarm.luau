@@ -4383,14 +4383,69 @@ task.spawn(function()
                             statusText = "Raid: Waiting for wave..."
                         end
                     else
-                        -- Outside Raid: Buy chip (Lv.1100+), unequip chip, enter Raid Tube/Platform
+                        -- Outside Raid: Buy chip (Lv.1100+), bypass 2h cooldown via physical fruit trade, unequip chip, enter Raid Tube/Platform
                         local lvl = getDataVal("Level", 1)
                         local chip = findOwnedToolByName("Microchip")
                         if chip and myHum and chip.Parent == LocalPlayer.Character then
                             pcall(function() myHum:UnequipTools() end)
                         end
-                        if not chip and lvl >= 1100 then
-                            pcall(function() CommF_:InvokeServer("RaidsNpc", "Select", Config.SelectedRaid) end)
+                        if not chip and lvl >= 1100 and (os.clock() - (getgenv()._lastRaidChipTry or 0)) >= 3 then
+                            getgenv()._lastRaidChipTry = os.clock()
+                            local okBuy, resBuy = pcall(function() return CommF_:InvokeServer("RaidsNpc", "Select", Config.SelectedRaid) end)
+                            task.wait(0.2)
+                            chip = findOwnedToolByName("Microchip")
+                            if not chip then
+                                -- Bypass 2-hour Beli/Frag cooldown by trading a physical fruit (Backpack or cheap Inventory fruit)
+                                local physFruit = nil
+                                for _, cont in ipairs({LocalPlayer.Character, LocalPlayer:FindFirstChild("Backpack")}) do
+                                    if cont then
+                                        for _, t in ipairs(cont:GetChildren()) do
+                                            if t:IsA("Tool") and string.find(t.Name, "Fruit", 1, true) then
+                                                physFruit = t; break
+                                            end
+                                        end
+                                    end
+                                    if physFruit then break end
+                                end
+                                if not physFruit then
+                                    local isAdv = (Config.SelectedRaid == "Phoenix" or Config.SelectedRaid == "Dough")
+                                    local okInv, inv = pcall(function() return CommF_:InvokeServer("getInventory") end)
+                                    if okInv and type(inv) == "table" then
+                                        local bestF, bestVal = nil, math.huge
+                                        for _, it in ipairs(inv) do
+                                            if type(it) == "table" and it.Type == "Blox Fruit" then
+                                                local val = tonumber(it.Value) or 0
+                                                if (not isAdv and val < 1000000) or (isAdv and val >= 1000000 and val < 2000000) then
+                                                    if val < bestVal then bestVal = val; bestF = it.Name end
+                                                end
+                                            end
+                                        end
+                                        if bestF then
+                                            pcall(function() CommF_:InvokeServer("LoadFruit", bestF) end)
+                                            task.wait(0.25)
+                                            for _, cont in ipairs({LocalPlayer.Character, LocalPlayer:FindFirstChild("Backpack")}) do
+                                                if cont then
+                                                    for _, t in ipairs(cont:GetChildren()) do
+                                                        if t:IsA("Tool") and string.find(t.Name, "Fruit", 1, true) then
+                                                            physFruit = t; break
+                                                        end
+                                                    end
+                                                end
+                                                if physFruit then break end
+                                            end
+                                        end
+                                    end
+                                end
+                                if physFruit and myHum then
+                                    if physFruit.Parent ~= LocalPlayer.Character then
+                                        pcall(function() myHum:EquipTool(physFruit) end)
+                                        task.wait(0.15)
+                                    end
+                                    pcall(function() CommF_:InvokeServer("RaidsNpc", "Select", Config.SelectedRaid) end)
+                                    task.wait(0.2)
+                                    chip = findOwnedToolByName("Microchip")
+                                end
+                            end
                         end
                         local lobbyPos = (detectedRegion == 3) and Vector3.new(-5017, 314, -2823) or Vector3.new(-6520, 317, -4654)
                         local map = workspace:FindFirstChild("Map")
