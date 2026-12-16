@@ -2442,8 +2442,10 @@ addButton(tabEcon, "Buy Random Fruit (Zioles/Cousin)", function()
         end
         refreshGachaNpcPos()
 
-        statusText = "Moving to Zioles (Gacha)..."
-        local deadline = os.clock() + 30
+        isShopping = true
+        stopTween()
+        statusText = "Moving to Zioles (Middle Town)..."
+        local deadline = os.clock() + 60
         while alive and os.clock() < deadline do
             refreshGachaNpcPos()
             local _, hrp = getChar()
@@ -2461,7 +2463,10 @@ addButton(tabEcon, "Buy Random Fruit (Zioles/Cousin)", function()
 
         local _, chk = pcall(function() return CommF_:InvokeServer("Cousin", "Check") end)
         local ok, res = pcall(function() return CommF_:InvokeServer("Cousin", "Buy") end)
-        statusText = "Idle"
+        isShopping = false
+        if not Config.AutoFarmLevel and not Config.AutoBossOnly and not Config.AutoTreasureFruit then
+            statusText = "Idle"
+        end
 
         local gotFruit = nil
         local bp = LocalPlayer:FindFirstChild("Backpack")
