@@ -349,6 +349,7 @@ end
 
 local isFlying = false
 local snipingMapFruit = false
+local snipeStartedAt = 0
 local function setFlightState(flying)
     if isFlying == flying then return end
     isFlying = flying
@@ -1382,7 +1383,10 @@ addSlider(tabMain, "Fruit Finish HP % (Non-Melee)", 5, 60, "FruitFinishHPPercent
 addToggle(tabMain, "Skill Reach Assist (Lift Mobs + Aim)", "SkillReachAssist")
 addToggle(tabMain, "Auto Dodge Skills (Safe Orbit)", "AutoDodge")
 addToggle(tabMain, "View Cam Lock While Farming", "AutoCamAim")
-addToggle(tabMain, "Auto Farm Level (Lv.1 -> Max)", "AutoFarmLevel", function(v) if v and cancelActiveShopGoal then cancelActiveShopGoal(true) end end)
+addToggle(tabMain, "Auto Farm Level (Lv.1 -> Max)", "AutoFarmLevel", function(v)
+    if v and cancelActiveShopGoal then cancelActiveShopGoal(true) end
+    if not v and not Config.AutoBossOnly then pcall(stopTween); statusText = "Idle" end
+end)
 addToggle(tabMain, "Kill Island Boss First (When Spawned)", "AutoBossFirst")
 addToggle(tabMain, "Boss Farm Only (All Map Bosses + Quest + Hop)", "AutoBossOnly", function(v) if v and cancelActiveShopGoal then cancelActiveShopGoal(true) end end)
 addToggle(tabMain, "Fast Attack (Client M1/Skill)", "FastAttack")
@@ -2697,9 +2701,11 @@ table.insert(connections, RunService.Stepped:Connect(function()
     end
 end))
 
--- Reset flight/tween state cleanly on CharacterAdded (fixes 20-min death/respawn stall)
+-- Reset flight/tween state cleanly on CharacterAdded (fixes 20-min+ death/respawn stall)
 table.insert(connections, LocalPlayer.CharacterAdded:Connect(function()
+    if activeTween then pcall(function() activeTween:Cancel() end) end
     isFlying = false
+    snipingMapFruit = false
     activeTween = nil
     lastTweenPos = nil
     lastGoalPos = nil
@@ -2712,30 +2718,34 @@ table.insert(connections, LocalPlayer.CharacterAdded:Connect(function()
     cachedGroundPos = nil
 end))
 
--- Instant Anti-AFK on Roblox Idled signal + 45s heartbeat (prevents 20-min idle disconnect)
+-- Instant Anti-AFK on Roblox Idled signal + 45s heartbeat (prevents 20-60 min idle disconnect)
+local function pulseAntiAFK()
+    pcall(function()
+        VirtualUser:CaptureController()
+        VirtualUser:ClickButton2(Vector2.new())
+        local cam = workspace.CurrentCamera
+        if cam then
+            VirtualUser:Button2Down(Vector2.zero, cam.CFrame)
+            task.wait(0.05)
+            VirtualUser:Button2Up(Vector2.zero, cam.CFrame)
+        end
+    end)
+end
 table.insert(connections, LocalPlayer.Idled:Connect(function()
-    if Config.AntiAFK then
-        pcall(function()
-            VirtualUser:CaptureController()
-            VirtualUser:ClickButton2(Vector2.new())
-        end)
-    end
+    if Config.AntiAFK then pulseAntiAFK() end
 end))
 task.spawn(function()
     while alive do
         task.wait(45)
-        if Config.AntiAFK then
-            pcall(function()
-                VirtualUser:CaptureController()
-                VirtualUser:ClickButton2(Vector2.new())
-            end)
-        end
+        if Config.AntiAFK then pulseAntiAFK() end
     end
 end)
 
--- Main Farming Loop (with Watchdog recovery against 20-min remote hangs)
+-- Main Farming Loop (with Watchdog recovery against 30-60 min remote/progress hangs)
 local farmLoopGen = 0
 local lastFarmHeartbeat = os.clock()
+local lastFarmProgressAt = os.clock()
+local lastWatchdogPos = nil
 local function startMainFarmLoop(myGen)
 task.spawn(function()
     while alive and farmLoopGen == myGen do
@@ -3868,6 +3878,7 @@ task.spawn(function()
                             else
                                 waitingSince = nil
                                 statusText = surfaceFinish and ("Fruit Finisher: " .. bestQ.Mob) or ("Farming: " .. bestQ.Mob)
+                                lastFarmProgressAt = os.clock()
                                 attackTarget(e)
                             end
                         else
@@ -3898,17 +3909,37 @@ end
 farmLoopGen = 1
 startMainFarmLoop(farmLoopGen)
 
--- Watchdog: if main farm loop stalls for >15s (e.g., hung remote after 20 min), recover cleanly
+-- Watchdog: if main farm loop stalls for >15s (hung remote) or >75s without movement/combat progress, recover cleanly
 task.spawn(function()
     while alive do
         task.wait(5)
-        if (Config.AutoFarmLevel or Config.AutoBossOnly) and (os.clock() - lastFarmHeartbeat) > 15 then
-            farmLoopGen = farmLoopGen + 1
-            lastFarmHeartbeat = os.clock()
-            cachedGroundKey = nil
-            cachedGroundPos = nil
-            pcall(stopTween)
-            startMainFarmLoop(farmLoopGen)
+        local activeFarm = Config.AutoFarmLevel or Config.AutoBossOnly
+        if activeFarm then
+            local _, wHrp = getChar()
+            if wHrp then
+                if not lastWatchdogPos or (wHrp.Position - lastWatchdogPos).Magnitude > 8 then
+                    lastWatchdogPos = wHrp.Position
+                    lastFarmProgressAt = os.clock()
+                end
+            end
+            local heartbeatStalled = (os.clock() - lastFarmHeartbeat) > 15
+            local progressStalled = (os.clock() - lastFarmProgressAt) > 75
+            if heartbeatStalled or progressStalled then
+                farmLoopGen = farmLoopGen + 1
+                lastFarmHeartbeat = os.clock()
+                lastFarmProgressAt = os.clock()
+                snipingMapFruit = false
+                isShopping = false
+                isFlying = false
+                steadyHoverPos = nil
+                cachedGroundKey = nil
+                cachedGroundPos = nil
+                waitingSince = nil
+                pcall(stopTween)
+                startMainFarmLoop(farmLoopGen)
+            end
+        else
+            lastFarmProgressAt = os.clock()
         end
     end
 end)
@@ -4039,29 +4070,35 @@ task.spawn(function()
                     end
                 end
                 if foundFruitObj and foundHandle and hrp then
-                    snipingMapFruit = true
-                    statusText = "Sniping Map Fruit: " .. foundFruitObj.Name
-                    local dist = (hrp.Position - foundHandle.Position).Magnitude
-                    if dist > 20 then
-                        tweenTo(foundHandle.CFrame)
+                    if not snipingMapFruit then snipeStartedAt = os.clock() end
+                    if os.clock() - (snipeStartedAt or os.clock()) > 25 then
+                        snipingMapFruit = false
                     else
-                        stopTween()
-                        hrp.Anchored = false
-                        hrp.CFrame = foundHandle.CFrame
-                        if firetouchinterest then
-                            pcall(function()
-                                firetouchinterest(hrp, foundHandle, 0)
-                                task.wait(0.05)
-                                firetouchinterest(hrp, foundHandle, 1)
-                            end)
-                        end
-                        local pp = foundFruitObj:FindFirstChildOfClass("ProximityPrompt", true)
-                        if pp and type(fireproximityprompt) == "function" then
-                            pcall(fireproximityprompt, pp)
-                        end
-                        task.wait(0.25)
-                        if not foundFruitObj.Parent or foundFruitObj.Parent == LocalPlayer.Backpack or foundFruitObj.Parent == LocalPlayer.Character then
-                            notify("Fruit Sniper", "Collected " .. foundFruitObj.Name .. " from map!")
+                        snipingMapFruit = true
+                        statusText = "Sniping Map Fruit: " .. foundFruitObj.Name
+                        local dist = (hrp.Position - foundHandle.Position).Magnitude
+                        if dist > 20 then
+                            tweenTo(foundHandle.CFrame)
+                        else
+                            stopTween()
+                            hrp.Anchored = false
+                            hrp.CFrame = foundHandle.CFrame
+                            if firetouchinterest then
+                                pcall(function()
+                                    firetouchinterest(hrp, foundHandle, 0)
+                                    task.wait(0.05)
+                                    firetouchinterest(hrp, foundHandle, 1)
+                                end)
+                            end
+                            local pp = foundFruitObj:FindFirstChildOfClass("ProximityPrompt", true)
+                            if pp and type(fireproximityprompt) == "function" then
+                                pcall(fireproximityprompt, pp)
+                            end
+                            task.wait(0.25)
+                            if not foundFruitObj.Parent or foundFruitObj.Parent == LocalPlayer.Backpack or foundFruitObj.Parent == LocalPlayer.Character then
+                                notify("Fruit Sniper", "Collected " .. foundFruitObj.Name .. " from map!")
+                                snipingMapFruit = false
+                            end
                         end
                     end
                 else
