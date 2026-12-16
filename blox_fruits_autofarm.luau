@@ -221,13 +221,20 @@ local function getLiveSpawnPos(mobName, fallbackPos)
     local wo = workspace:FindFirstChild("_WorldOrigin")
     local es = wo and wo:FindFirstChild("EnemySpawns")
     if es then
+        local bestPos, bestDist = nil, math.huge
         for _, v in ipairs(es:GetChildren()) do
             if string.sub(v.Name, 1, #mobName) == mobName then
-                if not fallbackPos or v.Position.Y >= fallbackPos.Y - 15 then
-                    return v.Position
+                if not fallbackPos or fallbackPos.Y <= 10 or v.Position.Y >= 4 then
+                    if not fallbackPos then return v.Position end
+                    local d = (v.Position - fallbackPos).Magnitude
+                    if d < bestDist then
+                        bestDist = d
+                        bestPos = v.Position
+                    end
                 end
             end
         end
+        if bestPos then return bestPos end
     end
     return fallbackPos
 end
