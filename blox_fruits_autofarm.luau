@@ -981,7 +981,7 @@ local function serverHop(minPlayers)
             end
         end
     end
-    TeleportService:Teleport(game.PlaceId, LocalPlayer)
+    TeleportService:Teleport(2753915549, LocalPlayer)
 end
 
 local cancelActiveShopGoal
@@ -2782,18 +2782,14 @@ pcall(function()
     local pg = CoreGui:WaitForChild("RobloxPromptGui", 5)
     local ov = pg and pg:WaitForChild("promptOverlay", 5)
     if ov then
-        local function handlePrompt(c)
+        table.insert(connections, ov.ChildAdded:Connect(function(c)
             if Config.AutoRejoin and c and c.Name == "ErrorPrompt" then
-                task.spawn(function()
-                    while alive and Config.AutoRejoin and c.Parent do
-                        pcall(function() TeleportService:Teleport(game.PlaceId, LocalPlayer) end)
-                        task.wait(5)
-                    end
-                end)
+                task.wait(3)
+                if alive and Config.AutoRejoin and c.Parent then
+                    pcall(function() TeleportService:Teleport(2753915549, LocalPlayer) end)
+                end
             end
-        end
-        table.insert(connections, ov.ChildAdded:Connect(handlePrompt))
-        handlePrompt(ov:FindFirstChild("ErrorPrompt"))
+        end))
     end
 end)
 
