@@ -1737,7 +1737,7 @@ local function travelAndInvokeBuy(itemName, entry, goal)
     end
     local rLow = type(res) == "string" and string.lower(res) or ""
     local bought = ok and (
-        res == 1 or res == 2 or res == true
+        res == 1 or res == true
         or string.find(rLow, "success", 1, true)
         or string.find(rLow, "equip", 1, true)
         or string.find(rLow, "bought", 1, true)
@@ -1750,7 +1750,7 @@ end
 local function isMeleeAlreadyBought(entry)
     if not entry or not entry.Args or not entry.Args[1] then return false end
     local ok, res = pcall(function() return CommF_:InvokeServer(entry.Args[1], true) end)
-    return ok and (res == 1 or res == 2 or res == true)
+    return ok and (res == 1 or res == true)
 end
 
 local function evaluateShopStep(category, itemName, entry, goal)
@@ -1801,8 +1801,32 @@ local function evaluateShopStep(category, itemName, entry, goal)
                     setShopHelper(goal, "AutoFarmLevel", true)
                 end
             end
-        elseif entry.Sea == 1 and detectedRegion > 1 and category ~= "Melee" then
-            return false, string.format("Need Sea 1 (Currently Sea %d) - Travel to Sea 1 first", detectedRegion), nil
+        elseif entry.Sea == 1 and detectedRegion > 1 then
+            if entry.Beli and entry.Beli > 0 and beli < entry.Beli then
+                return false, string.format("Need %d Beli before Sea 1 (%d/%d)", entry.Beli, beli, entry.Beli), function()
+                    stopShopGoalHelpers(goal)
+                    setShopHelper(goal, "AutoFarmLevel", true)
+                end
+            end
+            return false, string.format("Need Sea 1 (Teleporting from Sea %d...)", detectedRegion), function()
+                stopShopGoalHelpers(goal)
+                notify("Shop", "Teleporting to Sea 1 to buy " .. itemName .. "...")
+                pcall(function() CommF_:InvokeServer("TravelMain") end)
+                task.wait(5)
+            end
+        elseif entry.Sea == 2 and detectedRegion == 3 then
+            if entry.Beli and entry.Beli > 0 and beli < entry.Beli then
+                return false, string.format("Need %d Beli before Sea 2 (%d/%d)", entry.Beli, beli, entry.Beli), function()
+                    stopShopGoalHelpers(goal)
+                    setShopHelper(goal, "AutoFarmLevel", true)
+                end
+            end
+            return false, "Need Sea 2 (Teleporting from Sea 3...)", function()
+                stopShopGoalHelpers(goal)
+                notify("Shop", "Teleporting to Sea 2 to buy " .. itemName .. "...")
+                pcall(function() CommF_:InvokeServer("TravelDressrosa") end)
+                task.wait(5)
+            end
         end
     end
 
@@ -2199,7 +2223,7 @@ local function getMissingRequirementsList(category, itemName)
     if category == "Melee" and isMeleeAlreadyBought(entry) then
         return missing
     end
-    if entry.Sea and entry.Sea ~= detectedRegion and not (category == "Melee" and entry.Sea == 1 and detectedRegion > 1) then
+    if entry.Sea and entry.Sea ~= detectedRegion then
         table.insert(missing, string.format("Sea %d (Currently Sea %d)", entry.Sea, detectedRegion))
     end
     if entry.MinLv and lv < entry.MinLv then
