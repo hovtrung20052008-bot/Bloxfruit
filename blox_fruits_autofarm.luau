@@ -2736,9 +2736,12 @@ task.spawn(function()
                         return true
                     end
 
-                    if prog.KilledIceAdmiral then
-                        -- Step 4 & 5: Report to Military Detective & travel via Experienced Captain in Middle Town
+                    if prog.KilledIceBoss then
+                        -- Step 4 & 5: Talk to Military Detective if needed, then travel via Experienced Captain in Middle Town
                         local capPos = Vector3.new(-690, 15, 1582)
+                        local npcs = workspace:FindFirstChild("NPCs")
+                        local capNpc = npcs and npcs:FindFirstChild("Experienced Captain")
+                        if capNpc and capNpc:FindFirstChild("HumanoidRootPart") then capPos = capNpc.HumanoidRootPart.Position end
                         if flyStep(capPos, "Sea 2: Experienced Captain (Middle Town)", 12) then
                             statusText = "Sea 2: Traveling to Kingdom of Rose..."
                             pcall(function() CommF_:InvokeServer("TravelDressrosa") end)
@@ -2748,9 +2751,12 @@ task.spawn(function()
 
                     local keyTool = findOwnedToolByName("Key")
                     local iceBoss = findNearestEnemy("Ice Admiral")
-                    if not prog.UsedKey and not keyTool and not iceBoss then
+                    if not prog.TalkedDetective and not prog.UsedKey and not keyTool and not iceBoss then
                         -- Step 1: Talk to Military Detective at Prison entrance
                         local detPos = Vector3.new(4854, 6, 718)
+                        local npcs = workspace:FindFirstChild("NPCs")
+                        local detNpc = npcs and npcs:FindFirstChild("Military Detective")
+                        if detNpc and detNpc:FindFirstChild("HumanoidRootPart") then detPos = detNpc.HumanoidRootPart.Position end
                         if flyStep(detPos, "Sea 2: Military Detective (Prison)", 12) then
                             statusText = "Sea 2: Talking to Military Detective..."
                             pcall(function() CommF_:InvokeServer("DressrosaQuestProgress", "Detective") end)
@@ -2770,7 +2776,7 @@ task.spawn(function()
                         return
                     else
                         -- Step 3: Defeat Ice Admiral behind the door
-                        local bossPos = Vector3.new(1348, 37, -1325)
+                        local bossPos = Vector3.new(1212, 20, -1430)
                         if iceBoss and iceBoss:FindFirstChild("HumanoidRootPart") then
                             local bHover = ensureClearHoverPos(iceBoss.HumanoidRootPart.Position + Vector3.new(0, Config.FarmHeight, 0))
                             if tweenTo(CFrame.new(bHover)) then
