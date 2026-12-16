@@ -2782,12 +2782,18 @@ pcall(function()
     local pg = CoreGui:WaitForChild("RobloxPromptGui", 5)
     local ov = pg and pg:WaitForChild("promptOverlay", 5)
     if ov then
-        table.insert(connections, ov.ChildAdded:Connect(function(c)
-            if Config.AutoRejoin and c.Name == "ErrorPrompt" then
-                task.wait(2)
-                TeleportService:Teleport(game.PlaceId, LocalPlayer)
+        local function handlePrompt(c)
+            if Config.AutoRejoin and c and c.Name == "ErrorPrompt" then
+                task.spawn(function()
+                    while alive and Config.AutoRejoin and c.Parent do
+                        pcall(function() TeleportService:Teleport(game.PlaceId, LocalPlayer) end)
+                        task.wait(5)
+                    end
+                end)
             end
-        end))
+        end
+        table.insert(connections, ov.ChildAdded:Connect(handlePrompt))
+        handlePrompt(ov:FindFirstChild("ErrorPrompt"))
     end
 end)
 
@@ -2878,6 +2884,13 @@ table.insert(connections, LocalPlayer.CharacterAdded:Connect(function()
     dodgeEvadeUntil = 0
     cachedGroundKey = nil
     cachedGroundPos = nil
+    waitingSince = nil
+    lastNormalQuestTryAt = 0
+    lastBossQuestTryAt = 0
+    lastNormalQuestTryKey = nil
+    lastBossQuestTryKey = nil
+    lastWatchdogPos = nil
+    lastFarmProgressAt = os.clock()
 end))
 
 -- Instant Anti-AFK on Roblox Idled signal + 45s heartbeat (prevents 20-60 min idle disconnect)
@@ -4072,6 +4085,7 @@ farmLoopGen = 1
 startMainFarmLoop(farmLoopGen)
 
 -- Watchdog: if main farm loop stalls for >15s (hung remote) or >75s without movement/combat progress, recover cleanly
+local consecutiveStalls = 0
 task.spawn(function()
     while alive do
         task.wait(5)
@@ -4082,11 +4096,13 @@ task.spawn(function()
                 if not lastWatchdogPos or (wHrp.Position - lastWatchdogPos).Magnitude > 8 then
                     lastWatchdogPos = wHrp.Position
                     lastFarmProgressAt = os.clock()
+                    consecutiveStalls = 0
                 end
             end
             local heartbeatStalled = (os.clock() - lastFarmHeartbeat) > 15
             local progressStalled = (os.clock() - lastFarmProgressAt) > 75
             if heartbeatStalled or progressStalled then
+                consecutiveStalls = consecutiveStalls + 1
                 farmLoopGen = farmLoopGen + 1
                 lastFarmHeartbeat = os.clock()
                 lastFarmProgressAt = os.clock()
@@ -4097,16 +4113,27 @@ task.spawn(function()
                 cachedGroundKey = nil
                 cachedGroundPos = nil
                 waitingSince = nil
+                lastNormalQuestTryAt = 0
+                lastBossQuestTryAt = 0
+                lastNormalQuestTryKey = nil
+                lastBossQuestTryKey = nil
                 pcall(stopTween)
+                if consecutiveStalls >= 3 and Config.AutoHopOnBlocked then
+                    consecutiveStalls = 0
+                    pcall(function() serverHop(Config.MinServerPlayers) end)
+                end
                 startMainFarmLoop(farmLoopGen)
             end
         else
+            consecutiveStalls = 0
             lastFarmProgressAt = os.clock()
         end
     end
 end)
 
 -- Sea Events, Raids, Economy & Highlight ESP Loop
+local lastDealerStockCheck = 0
+local lastPruneAt = 0
 task.spawn(function()
     local function ensureHL(obj, tag, color)
         if not obj or espHighlights[obj] then return end
@@ -4122,6 +4149,15 @@ task.spawn(function()
 
     while alive do
         pcall(function()
+            if os.clock() - lastPruneAt >= 60 then
+                lastPruneAt = os.clock()
+                for obj, hl in pairs(espHighlights) do
+                    if not obj or not obj.Parent then
+                        pcall(function() hl:Destroy() end)
+                        espHighlights[obj] = nil
+                    end
+                end
+            end
             if Config.AutoRaid then
                 pcall(function() CommF_:InvokeServer("RaidsNpc", "Select", Config.SelectedRaid) end)
                 local m = findNearestEnemy(nil)
@@ -4266,13 +4302,16 @@ task.spawn(function()
                 else
                     snipingMapFruit = false
                 end
-                -- 2) Also watch Dealer Stock for target fruit
-                local ok, stock = pcall(function() return CommF_:InvokeServer("GetFruits") end)
-                if ok and type(stock) == "table" then
-                    for _, entry in ipairs(stock) do
-                        if entry.OnSale and string.find(string.lower(tostring(entry.Name)), string.lower(Config.SniperTargetFruit), 1, true) then
-                            pcall(function() CommF_:InvokeServer("BuyFruit", entry.Name) end)
-                            notify("Fruit Sniper", "Bought " .. tostring(entry.Name) .. " from Dealer!")
+                -- 2) Also watch Dealer Stock for target fruit (throttled to every 15s to prevent remote spam)
+                if os.clock() - lastDealerStockCheck >= 15 then
+                    lastDealerStockCheck = os.clock()
+                    local ok, stock = pcall(function() return CommF_:InvokeServer("GetFruits") end)
+                    if ok and type(stock) == "table" then
+                        for _, entry in ipairs(stock) do
+                            if entry.OnSale and string.find(string.lower(tostring(entry.Name)), string.lower(Config.SniperTargetFruit), 1, true) then
+                                pcall(function() CommF_:InvokeServer("BuyFruit", entry.Name) end)
+                                notify("Fruit Sniper", "Bought " .. tostring(entry.Name) .. " from Dealer!")
+                            end
                         end
                     end
                 end
@@ -4402,6 +4441,15 @@ local raceV3Accepted = false
 task.spawn(function()
     while alive do
         pcall(function()
+            if os.clock() - lastPruneAt >= 60 then
+                lastPruneAt = os.clock()
+                for obj, hl in pairs(espHighlights) do
+                    if not obj or not obj.Parent then
+                        pcall(function() hl:Destroy() end)
+                        espHighlights[obj] = nil
+                    end
+                end
+            end
             -- Auto V3 Ability (T Key, 30s universal cooldown)
             if Config.AutoRaceV3Ability and (os.clock() - lastRaceV3T) >= 30.5 then
                 if Config.AutoFarmLevel or Config.AutoBossOnly or Config.AutoBounty or Config.AutoRaid then
