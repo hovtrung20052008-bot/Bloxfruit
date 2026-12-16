@@ -2721,9 +2721,42 @@ for _, rName in ipairs(RACE_ORDER) do
 end
 
 -- 2. SEA EVENTS / RAIDING
-addSection(tabSeaRaid, "Raids & Awakening")
-addDropdown(tabSeaRaid, "Raid Chip", GameData.Raids.Chips, "SelectedRaid")
-addToggle(tabSeaRaid, "Auto Raid (Buy Chip, Join, Clear, Awaken)", "AutoRaid")
+addSection(tabSeaRaid, "Raids & Awakening (Sea 2 & Sea 3)")
+local raidInfoLbl = Instance.new("TextLabel")
+raidInfoLbl.Size = UDim2.new(1, -4, 0, 56)
+raidInfoLbl.BackgroundColor3 = Color3.fromRGB(27, 32, 44)
+raidInfoLbl.Font = Enum.Font.Gotham
+raidInfoLbl.TextSize = 11
+raidInfoLbl.TextColor3 = Color3.fromRGB(165, 225, 255)
+raidInfoLbl.TextXAlignment = Enum.TextXAlignment.Left
+raidInfoLbl.TextYAlignment = Enum.TextYAlignment.Top
+raidInfoLbl.TextWrapped = true
+raidInfoLbl.Parent = tabSeaRaid
+Instance.new("UICorner", raidInfoLbl).CornerRadius = UDim.new(0, 6)
+
+local function refreshRaidInfoLabel()
+    local info = (GameData.Raids and GameData.Raids.Info and GameData.Raids.Info[Config.SelectedRaid]) or {}
+    local unlockLine = info.Unlock and ("\n  Unlock: " .. info.Unlock) or ""
+    raidInfoLbl.Text = string.format(
+        "  Theme: %s (%s) | Chip: %s\n  Boss: %s (~155.5k HP) | Full Awaken: %s%s",
+        tostring(Config.SelectedRaid), tostring(info.Type or "Basic"), tostring(info.Cost or "100k Beli / Fruit"),
+        tostring(info.Boss or (Config.SelectedRaid .. " Master")), tostring(info.AwakenCost or "14,500 Frags"), unlockLine
+    )
+end
+refreshRaidInfoLabel()
+
+addDropdown(tabSeaRaid, "Raid Chip (9 Basic + 2 Advanced)", GameData.Raids.Chips, "SelectedRaid", function() refreshRaidInfoLabel() end)
+addToggle(tabSeaRaid, "Auto Raid (Lobby/Chip, Raid-Only Enemies, Awaken)", "AutoRaid")
+addButton(tabSeaRaid, "Check / Unlock Phoenix Raid (400 Mastery -> Sick Scientist)", function()
+    if detectedRegion ~= 3 then notify("Raids", "Sick Scientist is in Sea 3 (Cake Land)!"); return end
+    local ok, res = pcall(function() return CommF_:InvokeServer("SickScientist", "Check") end)
+    notify("Phoenix Raid", "Sick Scientist: " .. tostring(res or ok))
+end)
+addButton(tabSeaRaid, "Check / Craft Sweet Chalice (Dough Raid Unlock)", function()
+    if detectedRegion ~= 3 then notify("Raids", "Sweet Crafter is in Sea 3 (Cake Land)!"); return end
+    local ok, res = pcall(function() return CommF_:InvokeServer("SweetChaliceNpc") end)
+    notify("Dough Raid", "Sweet Crafter: " .. tostring(res or ok))
+end)
 addToggle(tabSeaRaid, "Auto Farm Factory", "AutoFarmFactory")
 addToggle(tabSeaRaid, "Auto Cake Prince / Sweet Madness", "AutoCakePrince")
 
@@ -4272,19 +4305,110 @@ task.spawn(function()
                 end
             end
             if Config.AutoRaid then
-                pcall(function() CommF_:InvokeServer("RaidsNpc", "Select", Config.SelectedRaid) end)
-                local m = findNearestEnemy(nil)
-                if m then
-                    statusText = "Raid: " .. m.Name
-                    tweenTo(m.HumanoidRootPart.CFrame * CFrame.new(0, Config.FarmHeight, 0))
-                    bringMobs(nil, m.HumanoidRootPart.Position)
-                    attackTarget(m)
+                if detectedRegion == 1 then
+                    statusText = "Raids: Only in Sea 2 & Sea 3 (Lv.700+)"
                 else
-                    local btnPos = (detectedRegion == 3) and Vector3.new(-5017, 314, -2823) or Vector3.new(-6438, 250, -4501)
-                    statusText = "Moving to Raid Room"
-                    tweenTo(CFrame.new(btnPos))
+                    local pg = LocalPlayer:FindFirstChild("PlayerGui")
+                    local mainGui = pg and pg:FindFirstChild("Main")
+                    local topList = mainGui and mainGui:FindFirstChild("TopHUDList")
+                    local raidTimer = topList and topList:FindFirstChild("RaidTimer")
+                    local timerActive = raidTimer and raidTimer:IsA("GuiObject") and raidTimer.Visible
+
+                    local wo = workspace:FindFirstChild("_WorldOrigin")
+                    local locs = wo and wo:FindFirstChild("Locations")
+                    local raidIslands = {}
+                    if locs then
+                        for idx = 5, 1, -1 do
+                            local isl = locs:FindFirstChild("Island " .. idx)
+                            if isl and isl:IsA("BasePart") then
+                                table.insert(raidIslands, {Index = idx, Part = isl})
+                            end
+                        end
+                    end
+
+                    local _, myHrp, myHum = getChar()
+                    local inRaid = false
+                    if timerActive then
+                        inRaid = true
+                    elseif #raidIslands > 0 and myHrp then
+                        for _, ri in ipairs(raidIslands) do
+                            if (myHrp.Position - ri.Part.Position).Magnitude <= 1800 then
+                                inRaid = true
+                                break
+                            end
+                        end
+                    end
+
+                    if inRaid then
+                        -- Strictly pick enemies INSIDE the raid islands (never open-world enemies outside the raid!)
+                        local raidTarget, bestDist = nil, math.huge
+                        local enemies = workspace:FindFirstChild("Enemies")
+                        if enemies and myHrp then
+                            for _, e in ipairs(enemies:GetChildren()) do
+                                local eHrp = e:FindFirstChild("HumanoidRootPart")
+                                local eHum = e:FindFirstChildOfClass("Humanoid")
+                                if eHrp and eHum and eHum.Health > 0 then
+                                    local onRaidIsland = (#raidIslands == 0) and ((eHrp.Position - myHrp.Position).Magnitude <= 950)
+                                    if not onRaidIsland then
+                                        for _, ri in ipairs(raidIslands) do
+                                            if (eHrp.Position - ri.Part.Position).Magnitude <= 950 then
+                                                onRaidIsland = true
+                                                break
+                                            end
+                                        end
+                                    end
+                                    if onRaidIsland then
+                                        local d = (eHrp.Position - myHrp.Position).Magnitude
+                                        if d < bestDist then
+                                            bestDist = d
+                                            raidTarget = e
+                                        end
+                                    end
+                                end
+                            end
+                        end
+
+                        if raidTarget and raidTarget:FindFirstChild("HumanoidRootPart") then
+                            statusText = "Raid Combat: " .. raidTarget.Name
+                            local rHover = ensureClearHoverPos(raidTarget.HumanoidRootPart.Position + Vector3.new(0, Config.FarmHeight, 0))
+                            if tweenTo(CFrame.new(rHover)) then
+                                bringMobs(nil, raidTarget.HumanoidRootPart.Position)
+                                attackTarget(raidTarget)
+                            end
+                        elseif #raidIslands > 0 then
+                            local nextIsl = raidIslands[1]
+                            statusText = string.format("Raid: Moving to Island %d", nextIsl.Index)
+                            tweenTo(CFrame.new(nextIsl.Part.Position + Vector3.new(0, 28, 0)))
+                        else
+                            statusText = "Raid: Waiting for wave..."
+                        end
+                    else
+                        -- Outside Raid: Buy chip (Lv.1100+), unequip chip, enter Raid Tube/Platform
+                        local lvl = getDataVal("Level", 1)
+                        local chip = findOwnedToolByName("Microchip")
+                        if chip and myHum and chip.Parent == LocalPlayer.Character then
+                            pcall(function() myHum:UnequipTools() end)
+                        end
+                        if not chip and lvl >= 1100 then
+                            pcall(function() CommF_:InvokeServer("RaidsNpc", "Select", Config.SelectedRaid) end)
+                        end
+                        local lobbyPos = (detectedRegion == 3) and Vector3.new(-5017, 314, -2823) or Vector3.new(-6438, 250, -4501)
+                        statusText = chip and "Raid: Ready in Lobby (Tube/Platform)" or (lvl >= 1100 and ("Raid: Buying " .. Config.SelectedRaid .. " Chip") or "Raid: Waiting for Host (Lv.700+)")
+                        if tweenTo(CFrame.new(lobbyPos)) and chip then
+                            -- Try clicking start button if present in Raid Lab
+                            local map = workspace:FindFirstChild("Map")
+                            local lab = map and (map:FindFirstChild("CircleIsland") or map:FindFirstChild("CastleOnTheSea"))
+                            if lab then
+                                for _, cd in ipairs(lab:GetDescendants()) do
+                                    if cd:IsA("ClickDetector") and cd.Parent and string.find(string.lower(cd.Parent.Name), "button", 1, true) then
+                                        if type(fireclickdetector) == "function" then pcall(fireclickdetector, cd) end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                    pcall(function() CommF_:InvokeServer("Awakener", "Awaken") end)
                 end
-                pcall(function() CommF_:InvokeServer("Awakener", "Awaken") end)
             end
 
             if Config.AutoSeaBeast then

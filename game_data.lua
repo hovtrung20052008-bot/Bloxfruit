@@ -145,7 +145,20 @@ GameData.Islands = {
 }
 
 GameData.Raids = {
-    Chips = {"Flame", "Ice", "Quake", "Light", "Dark", "Spider", "Rumble", "Magma", "Buddha", "Sand", "Phoenix", "Dough"},
+    Chips = {"Flame", "Ice", "Sand", "Dark", "Light", "Magma", "Quake", "Buddha", "Spider", "Phoenix", "Dough"},
+    Info = {
+        Flame   = {Type = "Basic",    Cost = "100k Beli / Any Fruit",     Boss = "Flame Master",    AwakenCost = "14,500 Frags"},
+        Ice     = {Type = "Basic",    Cost = "100k Beli / Any Fruit",     Boss = "Ice Master",      AwakenCost = "14,500 Frags"},
+        Sand    = {Type = "Basic",    Cost = "100k Beli / Any Fruit",     Boss = "Sand Master",     AwakenCost = "14,500 Frags"},
+        Dark    = {Type = "Basic",    Cost = "100k Beli / Any Fruit",     Boss = "Darkness Master", AwakenCost = "14,500 Frags"},
+        Light   = {Type = "Basic",    Cost = "100k Beli / Any Fruit",     Boss = "Light Master",    AwakenCost = "14,500 Frags"},
+        Magma   = {Type = "Basic",    Cost = "100k Beli / Any Fruit",     Boss = "Magma Master",    AwakenCost = "14,500 Frags"},
+        Quake   = {Type = "Basic",    Cost = "100k Beli / Any Fruit",     Boss = "Quake Master",    AwakenCost = "17,000 Frags"},
+        Buddha  = {Type = "Basic",    Cost = "100k Beli / Any Fruit",     Boss = "Buddha Master",   AwakenCost = "14,500 Frags"},
+        Spider  = {Type = "Basic",    Cost = "100k Beli / Any Fruit",     Boss = "Spider Master",   AwakenCost = "17,300 Frags"},
+        Phoenix = {Type = "Advanced", Cost = "1k Frags / 1M+ Fruit",      Boss = "Phoenix Master",  AwakenCost = "18,500 Frags", Unlock = "400 Phoenix Mastery + Heal Sick Scientist (Cake Land)"},
+        Dough   = {Type = "Advanced", Cost = "1k Frags / 1M+ Fruit",      Boss = "Dough Master",    AwakenCost = "18,500 Frags", Unlock = "Sweet Chalice -> Dough King -> Red Key -> Cake Scientist"},
+    },
 }
 
 GameData.StoryGates = {
