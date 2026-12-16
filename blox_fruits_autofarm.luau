@@ -2717,16 +2717,197 @@ task.spawn(function()
                 end
             end
 
-            if Config.AutoSecondSea and detectedRegion == 1 and lvl >= 700 then
-                worked = true; statusText = "Unlocking 2nd Sea..."
-                for _, args in ipairs(GameData.StoryGates.Sea2.CommArgs or {}) do pcall(function() CommF_:InvokeServer(unpack(args)) end) end
-                return
+            if Config.AutoSecondSea and detectedRegion == 1 then
+                worked = true
+                if lvl < 700 then
+                    statusText = string.format("Sea 2 Locked: Need Lv.700 (%d/700)", lvl)
+                else
+                    local okD, dProg = pcall(function() return CommF_:InvokeServer("DressrosaQuestProgress") end)
+                    local prog = (okD and type(dProg) == "table") and dProg or {}
+                    local function flyStep(pos, label, stopDist)
+                        local _, hrp = getChar()
+                        if enterPortalIfNeeded(pos) then statusText = "Entering Portal..."; return false end
+                        if hrp and (hrp.Position - pos).Magnitude > (stopDist or 12) then
+                            statusText = label .. string.format(" (%dm)", math.floor((hrp.Position - pos).Magnitude))
+                            tweenTo(CFrame.new(pos))
+                            return false
+                        end
+                        stopTween()
+                        return true
+                    end
+
+                    if prog.KilledIceAdmiral then
+                        -- Step 4 & 5: Report to Military Detective & travel via Experienced Captain in Middle Town
+                        local capPos = Vector3.new(-690, 15, 1582)
+                        if flyStep(capPos, "Sea 2: Experienced Captain (Middle Town)", 12) then
+                            statusText = "Sea 2: Traveling to Kingdom of Rose..."
+                            pcall(function() CommF_:InvokeServer("TravelDressrosa") end)
+                        end
+                        return
+                    end
+
+                    local keyTool = findOwnedToolByName("Key")
+                    local iceBoss = findNearestEnemy("Ice Admiral")
+                    if not prog.UsedKey and not keyTool and not iceBoss then
+                        -- Step 1: Talk to Military Detective at Prison entrance
+                        local detPos = Vector3.new(4854, 6, 718)
+                        if flyStep(detPos, "Sea 2: Military Detective (Prison)", 12) then
+                            statusText = "Sea 2: Talking to Military Detective..."
+                            pcall(function() CommF_:InvokeServer("DressrosaQuestProgress", "Detective") end)
+                            task.wait(0.3)
+                        end
+                        return
+                    elseif keyTool and not prog.UsedKey then
+                        -- Step 2: Open Frozen Village cave wooden door with the Key
+                        local doorPos = Vector3.new(1348, 37, -1325)
+                        if flyStep(doorPos, "Sea 2: Frozen Village Cave Door", 10) then
+                            statusText = "Sea 2: Opening Cave Door with Key..."
+                            local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+                            if hum and keyTool.Parent ~= LocalPlayer.Character then pcall(function() hum:EquipTool(keyTool) end) end
+                            pcall(function() CommF_:InvokeServer("DressrosaQuestProgress", "UseKey") end)
+                            task.wait(0.4)
+                        end
+                        return
+                    else
+                        -- Step 3: Defeat Ice Admiral behind the door
+                        local bossPos = Vector3.new(1348, 37, -1325)
+                        if iceBoss and iceBoss:FindFirstChild("HumanoidRootPart") then
+                            local bHover = ensureClearHoverPos(iceBoss.HumanoidRootPart.Position + Vector3.new(0, Config.FarmHeight, 0))
+                            if tweenTo(CFrame.new(bHover)) then
+                                statusText = "Sea 2 Boss: Ice Admiral"
+                                attackTarget(iceBoss)
+                            else
+                                statusText = "Sea 2: Moving to Ice Admiral"
+                            end
+                        elseif flyStep(bossPos, "Sea 2: Waiting Ice Admiral", 14) then
+                            statusText = "Sea 2: Waiting for Ice Admiral..."
+                        end
+                        return
+                    end
+                end
             end
 
-            if Config.AutoThirdSea and detectedRegion == 2 and lvl >= 1500 then
-                worked = true; statusText = "Unlocking 3rd Sea..."
-                for _, args in ipairs(GameData.StoryGates.Sea3.CommArgs or {}) do pcall(function() CommF_:InvokeServer(unpack(args)) end) end
-                return
+            if Config.AutoThirdSea and detectedRegion == 2 then
+                worked = true
+                local function flyStep2(pos, label, stopDist)
+                    local _, hrp = getChar()
+                    if hrp and (hrp.Position - pos).Magnitude > (stopDist or 12) then
+                        statusText = label .. string.format(" (%dm)", math.floor((hrp.Position - pos).Magnitude))
+                        tweenTo(CFrame.new(pos))
+                        return false
+                    end
+                    stopTween()
+                    return true
+                end
+
+                -- Prerequisite: Bartilo / Colosseum Quest (starts at Lv.850+)
+                if lvl < 850 then
+                    statusText = string.format("Sea 3 Locked: Need Lv.850 for Bartilo (%d/850)", lvl)
+                else
+                    local okB, bProg = pcall(function() return CommF_:InvokeServer("BartiloQuestProgress", "Bartilo") end)
+                    local bartDone = okB and type(bProg) == "table" and bProg.KilledJeremy and bProg.DidPlates
+                    if not bartDone and type(bProg) == "table" then
+                        if not bProg.KilledBandits then
+                            -- Stage 1: Bartilo -> Defeat 50 Swan Pirates
+                            if not isQuestWindowVisible() then
+                                if flyStep2(Vector3.new(-456, 73, 299), "Sea 3 Pre: Bartilo (Cafe)", 12) then
+                                    pcall(function() CommF_:InvokeServer("StartQuest", "BartiloQuest", 1) end)
+                                    task.wait(0.25)
+                                end
+                            else
+                                local spPos = Vector3.new(970, 142, 1217)
+                                local e = findNearestEnemy("Swan Pirate")
+                                if tweenTo(CFrame.new(spPos + Vector3.new(0, Config.FarmHeight, 0))) then
+                                    bringMobs("Swan Pirate", spPos)
+                                    if e then statusText = "Sea 3 Pre: Swan Pirates (Bartilo)"; attackTarget(e) end
+                                end
+                            end
+                            return
+                        elseif not bProg.KilledJeremy then
+                            -- Stage 2: Defeat Jeremy
+                            local jer = findNearestEnemy("Jeremy")
+                            local jPos = (jer and jer:FindFirstChild("HumanoidRootPart")) and jer.HumanoidRootPart.Position or Vector3.new(2316, 449, 787)
+                            if tweenTo(CFrame.new(jPos + Vector3.new(0, Config.FarmHeight, 0))) and jer then
+                                statusText = "Sea 3 Pre: Defeating Jeremy"
+                                attackTarget(jer)
+                            else
+                                statusText = "Sea 3 Pre: Moving to Jeremy"
+                            end
+                            return
+                        elseif not bProg.DidPlates then
+                            -- Stage 3: Free Gladiators beneath Colosseum
+                            if flyStep2(Vector3.new(-1838, 12, 1370), "Sea 3 Pre: Colosseum Plates", 14) then
+                                pcall(function() CommF_:InvokeServer("BartiloQuestProgress", "DidPlates") end)
+                            end
+                            return
+                        end
+                    end
+
+                    if lvl < 1500 then
+                        statusText = string.format("Sea 3 Locked: Need Lv.1500 (%d/1500)", lvl)
+                    else
+                        local okZ, zRes = pcall(function() return CommF_:InvokeServer("ZQuestProgress", "Check") end)
+                        if okZ and zRes == 1 then
+                            -- Step 6 & 7: Mr. Captain at Green Zone Docks -> Travel to Port Town (Sea 3)
+                            if flyStep2(Vector3.new(-2080, 10, -2550), "Sea 3: Mr. Captain (Green Zone)", 12) then
+                                statusText = "Sea 3: Traveling to Port Town..."
+                                pcall(function() CommF_:InvokeServer("TravelZou") end)
+                            end
+                            return
+                        end
+
+                        -- Step 5: rip_indra Story Fight (lower HP to 50% for cutscene)
+                        local indra = findNearestEnemy("rip_indra") or findNearestEnemy("rip_indra True Form")
+                        if indra and indra:FindFirstChild("HumanoidRootPart") then
+                            local iHover = ensureClearHoverPos(indra.HumanoidRootPart.Position + Vector3.new(0, Config.FarmHeight, 0))
+                            if tweenTo(CFrame.new(iHover)) then
+                                statusText = "Sea 3 Story: Lower rip_indra to 50% HP"
+                                attackTarget(indra)
+                            end
+                            return
+                        end
+
+                        -- Step 3: Defeat Don Swan in Mansion if spawned
+                        local swan = findNearestEnemy("Don Swan")
+                        if swan and swan:FindFirstChild("HumanoidRootPart") then
+                            local sHover = ensureClearHoverPos(swan.HumanoidRootPart.Position + Vector3.new(0, Config.FarmHeight, 0))
+                            if tweenTo(CFrame.new(sHover)) then
+                                statusText = "Sea 3 Boss: Defeating Don Swan"
+                                attackTarget(swan)
+                            end
+                            return
+                        end
+
+                        -- Step 2: Check Trevor (1M+ fruit gate) & Step 1/4/5 King Red Head
+                        local okZ2, zBegin = pcall(function() return CommF_:InvokeServer("ZQuestProgress", "Begin") end)
+                        if not okZ2 or zBegin == false then
+                            -- Warn before offering fruit to Trevor; only offer fruits >= 1M Beli
+                            local highFruits = {"Quake", "Buddha", "Love", "Spider", "Sound", "Phoenix", "Portal", "Rumble", "Pain", "Blizzard", "Gravity", "Mammoth", "T-Rex", "Dough", "Shadow", "Venom", "Control", "Spirit", "Dragon", "Leopard", "Kitsune"}
+                            local hasGoodFruit = false
+                            for _, fName in ipairs(highFruits) do
+                                if findOwnedToolByName(fName .. "-" .. fName) or getInventoryItemInfo(fName .. "-" .. fName) then
+                                    hasGoodFruit = true
+                                    break
+                                end
+                            end
+                            if hasGoodFruit then
+                                if flyStep2(Vector3.new(2288, 15, 863), "Sea 3: Trevor (Mansion)", 14) then
+                                    notify("Sea 3 Trevor", "Offering 1M+ fruit to unlock Don Swan's room...")
+                                    pcall(function() CommF_:InvokeServer("TalkTrevor", "1") end)
+                                    pcall(function() CommF_:InvokeServer("TalkTrevor", "2") end)
+                                end
+                            else
+                                statusText = "Sea 3: Need 1M+ Fruit for Trevor to unlock Don Swan!"
+                            end
+                        else
+                            -- Step 1/4/5: King Red Head beneath Colosseum
+                            if flyStep2(Vector3.new(-1838, 12, 1370), "Sea 3: King Red Head (Colosseum)", 12) then
+                                pcall(function() CommF_:InvokeServer("ZQuestProgress", "Check") end)
+                            end
+                        end
+                        return
+                    end
+                end
             end
 
             if Config.AutoSuperhuman and GameData.StyleUnlocks.Superhuman then
