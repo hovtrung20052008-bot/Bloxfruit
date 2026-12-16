@@ -88,7 +88,7 @@ local Config = {
     RunLegacyRoutine  = false,
     TweenSpeed        = 200,
     FarmHeight        = 12,
-    AutoDodge         = true,
+    AutoDodge         = false,
     DodgeRadius       = 18,
     FruitFinishHPPercent = 20,
     SkillReachAssist  = true,
@@ -223,7 +223,9 @@ local function getLiveSpawnPos(mobName, fallbackPos)
     if es then
         for _, v in ipairs(es:GetChildren()) do
             if string.sub(v.Name, 1, #mobName) == mobName then
-                return v.Position
+                if not fallbackPos or v.Position.Y >= fallbackPos.Y - 15 then
+                    return v.Position
+                end
             end
         end
     end
@@ -734,6 +736,7 @@ local function getSafeGroundPos(basePos)
     end
     local params = RaycastParams.new()
     params.FilterType = Enum.RaycastFilterType.Exclude
+    params.IgnoreWater = true
     local ignore = {}
     if LocalPlayer.Character then table.insert(ignore, LocalPlayer.Character) end
     if workspace:FindFirstChild("Enemies") then table.insert(ignore, workspace.Enemies) end
@@ -768,6 +771,7 @@ end
 local function getSafeSidePos(centerPos)
     local params = RaycastParams.new()
     params.FilterType = Enum.RaycastFilterType.Exclude
+    params.IgnoreWater = true
     local ignore = {}
     if LocalPlayer.Character then table.insert(ignore, LocalPlayer.Character) end
     if workspace:FindFirstChild("Enemies") then table.insert(ignore, workspace.Enemies) end
