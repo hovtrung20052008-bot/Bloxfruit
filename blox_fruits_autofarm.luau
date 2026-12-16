@@ -4064,7 +4064,7 @@ task.spawn(function()
                 return
             end
 
-            if Config.AutoFarmLevel and not snipingMapFruit and not isShopping then
+            if Config.AutoFarmLevel and not snipingMapFruit and not isShopping and not Config.AutoRaid then
                 worked = true
                 if lvl >= Config.MaxLevel then
                     Config.AutoFarmLevel = false
@@ -4392,16 +4392,23 @@ task.spawn(function()
                         if not chip and lvl >= 1100 then
                             pcall(function() CommF_:InvokeServer("RaidsNpc", "Select", Config.SelectedRaid) end)
                         end
-                        local lobbyPos = (detectedRegion == 3) and Vector3.new(-5017, 314, -2823) or Vector3.new(-6438, 250, -4501)
+                        local lobbyPos = (detectedRegion == 3) and Vector3.new(-5017, 314, -2823) or Vector3.new(-6520, 317, -4654)
+                        local map = workspace:FindFirstChild("Map")
+                        local r2 = map and map:FindFirstChild("CircleIsland") and map.CircleIsland:FindFirstChild("RaidSummon2")
+                        if detectedRegion == 2 and r2 and r2:FindFirstChild("MainRaid") and r2.MainRaid:FindFirstChild("Color") then
+                            lobbyPos = r2.MainRaid.Color.Position + Vector3.new(0, 2, 0)
+                        end
                         statusText = chip and "Raid: Ready in Lobby (Tube/Platform)" or (lvl >= 1100 and ("Raid: Buying " .. Config.SelectedRaid .. " Chip") or "Raid: Waiting for Host (Lv.700+)")
                         if tweenTo(CFrame.new(lobbyPos)) and chip then
-                            -- Try clicking start button if present in Raid Lab
-                            local map = workspace:FindFirstChild("Map")
-                            local lab = map and (map:FindFirstChild("CircleIsland") or map:FindFirstChild("CastleOnTheSea"))
-                            if lab then
-                                for _, cd in ipairs(lab:GetDescendants()) do
-                                    if cd:IsA("ClickDetector") and cd.Parent and string.find(string.lower(cd.Parent.Name), "button", 1, true) then
-                                        if type(fireclickdetector) == "function" then pcall(fireclickdetector, cd) end
+                            -- Trigger Raid Start Button (RaidSummon2.Button.Main or CastleOnTheSea start button)
+                            local startBtn = r2 and r2:FindFirstChild("Button") and r2.Button:FindFirstChild("Main")
+                            local cd = startBtn and startBtn:FindFirstChildOfClass("ClickDetector")
+                            if cd and type(fireclickdetector) == "function" then
+                                pcall(fireclickdetector, cd)
+                            elseif detectedRegion == 3 and map and map:FindFirstChild("CastleOnTheSea") then
+                                for _, d in ipairs(map.CastleOnTheSea:GetDescendants()) do
+                                    if d:IsA("ClickDetector") and d.Parent and string.find(string.lower(d.Parent.Name), "button", 1, true) then
+                                        if type(fireclickdetector) == "function" then pcall(fireclickdetector, d) end
                                     end
                                 end
                             end
