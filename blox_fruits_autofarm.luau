@@ -1680,6 +1680,7 @@ end
 
 local isShopping = false
 cancelActiveShopGoal = function(keepHelpers)
+    isShopping = false
     if activeShopGoal then
         local name = activeShopGoal.ItemName
         if not keepHelpers then
@@ -1690,8 +1691,10 @@ cancelActiveShopGoal = function(keepHelpers)
         activeShopGoal = nil
         shopGoalLbl.TextColor3 = Color3.fromRGB(255, 220, 140)
         shopGoalLbl.Text = "  Shop Goal: Cancelled (" .. tostring(name) .. ")"
+    elseif not keepHelpers and shopGoalLbl then
+        shopGoalLbl.TextColor3 = Color3.fromRGB(255, 220, 140)
+        shopGoalLbl.Text = "  Shop Goal: Idle"
     end
-    isShopping = false
     stopTween()
 end
 local function travelAndInvokeBuy(itemName, entry, goal)
@@ -1740,8 +1743,10 @@ local function travelAndInvokeBuy(itemName, entry, goal)
     end
     local ok, res = pcall(function() return CommF_:InvokeServer(unpack(entry.Args)) end)
     task.wait(0.25)
+    local wasShopping = isShopping
     isShopping = false
-    if not Config.AutoFarmLevel and not Config.AutoBossOnly then
+    stopTween()
+    if wasShopping and not Config.AutoFarmLevel and not Config.AutoBossOnly then
         statusText = "Idle"
     end
     local rLow = type(res) == "string" and string.lower(res) or ""
