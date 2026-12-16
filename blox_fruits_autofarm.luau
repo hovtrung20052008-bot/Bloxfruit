@@ -1449,31 +1449,33 @@ local function switchToSpecificWeapon(kind, itemName)
             end
         end
         if kind == "Melee" then
-            local MELEE_REMOTES = {
-                ["Dark Step"]       = {"BuyBlackLeg"},
-                ["Electric"]        = {"BuyElectro"},
-                ["Water Kung Fu"]   = {"BuyFishmanKarate"},
-                ["Dragon Breath"]   = {"BlackbeardReward", "DragonClaw", "2"},
-                ["Superhuman"]      = {"BuySuperhuman"},
-                ["Death Step"]      = {"BuyDeathStep"},
-                ["Sharkman Karate"] = {"BuySharkmanKarate"},
-                ["Electric Claw"]   = {"BuyElectricClaw"},
-                ["Dragon Talon"]    = {"BuyDragonTalon"},
-                ["Godhuman"]        = {"BuyGodhuman"},
-                ["Sanguine Art"]    = {"BuySanguineArt"},
-            }
-            local args = MELEE_REMOTES[itemName]
-            if args then
-                local okChk, chkRes = pcall(function() return CommF_:InvokeServer(args[1], true) end)
-                if okChk and (chkRes == 1 or chkRes == true) then
-                    pcall(function() CommF_:InvokeServer(unpack(args)) end)
-                    task.wait(0.25)
-                    equipWeapon("Melee")
-                    notify("Farm Weapon", "Swapped free & equipped " .. itemName .. "!")
+            local entry = SHOP_CATALOG.Melee and SHOP_CATALOG.Melee[itemName]
+            if entry then
+                if entry.Sea == detectedRegion then
+                    tryRemoteBuy("Melee", itemName)
                     return
                 end
+                local okChk, chkRes = pcall(function() return CommF_:InvokeServer(entry.Args[1], true) end)
+                if okChk and (chkRes == 1 or chkRes == true) then
+                    pcall(function() CommF_:InvokeServer(unpack(entry.Args)) end)
+                    task.wait(0.3)
+                    local char2, _, hum2 = getChar()
+                    for _, cont in ipairs({char2, LocalPlayer:FindFirstChild("Backpack")}) do
+                        if cont then
+                            for _, t in ipairs(cont:GetChildren()) do
+                                if matchSpecificTool(t, itemName) then
+                                    if hum2 and t.Parent ~= char2 then pcall(function() hum2:EquipTool(t) end) end
+                                    notify("Farm Weapon", "Swapped free & equipped " .. itemName .. "!")
+                                    return
+                                end
+                            end
+                        end
+                    end
+                end
+                tryRemoteBuy("Melee", itemName)
+                return
             end
-            notify("Farm Weapon", itemName .. " not owned yet - check Stats & Shop to buy/unlock.")
+            notify("Farm Weapon", itemName .. " not found in Melee catalog.")
         elseif kind == "Sword" then
             local okInv, inv = pcall(function() return CommF_:InvokeServer("getInventory") end)
             local owned = false
@@ -1907,8 +1909,8 @@ local function evaluateShopStep(category, itemName, entry, goal)
     local beli = getDataVal("Beli", 0)
     local frags = getDataVal("Fragments", 0)
 
-    -- 1. If Melee was already bought before, skip Sea/mastery/money/quest checks and free re-equip!
-    if category == "Melee" and isMeleeAlreadyBought(entry) then
+    -- 1. If Melee was already bought before and we're in the NPC's Sea, skip mastery/money/quest checks and free re-equip!
+    if category == "Melee" and isMeleeAlreadyBought(entry) and (not entry.Sea or entry.Sea == detectedRegion) then
         return true, "Already bought! Free re-equipping...", nil
     end
 
@@ -1951,7 +1953,8 @@ local function evaluateShopStep(category, itemName, entry, goal)
                 end
             end
         elseif entry.Sea == 1 and detectedRegion > 1 then
-            if entry.Beli and entry.Beli > 0 and beli < entry.Beli then
+            local alreadyOwned = (category == "Melee" and isMeleeAlreadyBought(entry))
+            if not alreadyOwned and entry.Beli and entry.Beli > 0 and beli < entry.Beli then
                 return false, string.format("Need %d Beli before Sea 1 (%d/%d)", entry.Beli, beli, entry.Beli), function()
                     stopShopGoalHelpers(goal)
                     setShopHelper(goal, "AutoFarmLevel", true)
