@@ -41,7 +41,7 @@ GameData.Quests = {
 
     -- Sea 2 (Lv. 700 - 1499)
     {Region = 2, Min = 700,  Max = 724,  Mob = "Raider",              Quest = "Area1Quest",        Level = 1, NPC = Vector3.new(-427, 73, 1835),    Spawn = Vector3.new(-917, 40, 2250)},
-    {Region = 2, Min = 725,  Max = 774,  Mob = "Mercenary",           Quest = "Area1Quest",        Level = 2, NPC = Vector3.new(-427, 73, 1835),    Spawn = Vector3.new(-973, 95, 1836)},
+    {Region = 2, Min = 725,  Max = 774,  Mob = "Mercenary",           Quest = "Area1Quest",        Level = 2, NPC = Vector3.new(-427, 73, 1835),    Spawn = Vector3.new(-925, 73, 1788)},
     {Region = 2, Min = 775,  Max = 799,  Mob = "Swan Pirate",         Quest = "Area2Quest",        Level = 1, NPC = Vector3.new(635, 73, 917),      Spawn = Vector3.new(970, 142, 1217)},
     {Region = 2, Min = 800,  Max = 874,  Mob = "Factory Staff",       Quest = "Area2Quest",        Level = 2, NPC = Vector3.new(635, 73, 917),      Spawn = Vector3.new(295, 73, -55)},
     {Region = 2, Min = 875,  Max = 899,  Mob = "Marine Lieutenant",   Quest = "MarineQuest3",      Level = 1, NPC = Vector3.new(-2440, 73, -3217),  Spawn = Vector3.new(-2806, 73, -3038)},
