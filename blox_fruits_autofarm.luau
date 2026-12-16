@@ -4436,6 +4436,24 @@ task.spawn(function()
                                         end
                                     end
                                 end
+                                if not physFruit and not (Config.SelectedRaid == "Phoenix" or Config.SelectedRaid == "Dough") and getDataVal("Beli", 0) >= 250000 then
+                                    -- Try rolling a cheap fruit from Zioles (Cousin) to bypass the 2h cooldown
+                                    if (os.clock() - (getgenv()._lastRaidGachaTry or 0)) >= 10 then
+                                        getgenv()._lastRaidGachaTry = os.clock()
+                                        pcall(function() CommF_:InvokeServer("Cousin", "Buy") end)
+                                        task.wait(0.35)
+                                        for _, cont in ipairs({LocalPlayer.Character, LocalPlayer:FindFirstChild("Backpack")}) do
+                                            if cont then
+                                                for _, t in ipairs(cont:GetChildren()) do
+                                                    if t:IsA("Tool") and string.find(t.Name, "Fruit", 1, true) then
+                                                        physFruit = t; break
+                                                    end
+                                                end
+                                            end
+                                            if physFruit then break end
+                                        end
+                                    end
+                                end
                                 if physFruit and myHum then
                                     if physFruit.Parent ~= LocalPlayer.Character then
                                         pcall(function() myHum:EquipTool(physFruit) end)
