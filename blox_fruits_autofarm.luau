@@ -88,7 +88,7 @@ local Config = {
     AutoThirdSea      = false,
     LegacyRoutine     = "Bartilo", -- "Bartilo" | "Rip Indra" | "Factory" | "Shanks" | "Cake Prince" | "Auto Law" | "Phoenix"
     RunLegacyRoutine  = false,
-    TweenSpeed        = 200,
+    TweenSpeed        = 250,
     FarmHeight        = 12,
     AutoDodge         = false,
     DodgeRadius       = 18,
@@ -184,7 +184,18 @@ end
 
 loadConfig()
 
-local detectedRegion = GameData.PlaceToRegion[game.PlaceId] or 1
+local detectedRegion = GameData.PlaceToRegion[game.PlaceId]
+if not detectedRegion then
+    local map = workspace:FindFirstChild("Map")
+    if map then
+        if map:FindFirstChild("PortTown") or map:FindFirstChild("FloatingTurtle") or map:FindFirstChild("HydraIsland") or map:FindFirstChild("CastleOnTheSea") then
+            detectedRegion = 3
+        elseif map:FindFirstChild("Dressrosa") or map:FindFirstChild("SnowMountain") or map:FindFirstChild("GreenBit") or map:FindFirstChild("Graveyard") then
+            detectedRegion = 2
+        end
+    end
+    detectedRegion = detectedRegion or 1
+end
 local alive = true
 local activeTween = nil
 local lastTweenPos = nil
@@ -751,7 +762,7 @@ local function attackTarget(mob)
                 RegisterAttack:FireServer(0)
                 RegisterHit:FireServer(hits[1][2], hits)
                 -- Also dispatch per-target hit for each extra enemy in range (ensures AoE even if server caps multi-hit)
-                local cap = math.min(#hits, 8)
+                local cap = math.min(#hits, 12)
                 for i = 2, cap do
                     RegisterHit:FireServer(hits[i][2], {hits[i]})
                 end
@@ -4114,7 +4125,7 @@ task.spawn(function()
                             lastNormalQuestTryAt = os.clock()
                             local okQ, resQ = pcall(function() return CommF_:InvokeServer("StartQuest", bestQ.Quest, bestQ.Level) end)
                             if okQ and resQ ~= false then acceptedQuestKey = qKey end
-                            task.wait(0.25)
+                            task.wait(0.08)
                         end
                     end
                     if enterPortalIfNeeded(liveSpawn) then statusText = "Entering Portal..."; return end
