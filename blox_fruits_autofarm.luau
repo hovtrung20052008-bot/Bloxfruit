@@ -75,6 +75,8 @@ local Config = {
     SelectedShopMelee = "Dark Step",
     SelectedShopSword = "Triple Katana",
     SelectedShopItem  = "Buso Haki",
+    SelectedFarmMelee = "Current (Equipped)",
+    SelectedFarmSword = "Current (Equipped)",
     SelectedSecretQuest = "Saber Expert (Prize: Saber Sword)",
     RunSecretQuest    = false,
     AutoAllSecretQuests = false,
@@ -524,10 +526,43 @@ local MELEE_M1_FRUITS = {
     ["Dragon"] = true, ["Gas"] = true, ["Yeti"] = true, ["Blade"] = true, ["Eagle"] = true,
 }
 
+local FARM_WEAPON_ALIASES = {
+    ["Dark Step"]     = {"Dark Step", "Black Leg"},
+    ["Electric"]      = {"Electric", "Electro"},
+    ["Water Kung Fu"] = {"Water Kung Fu", "Fishman Karate"},
+    ["Dragon Breath"] = {"Dragon Breath", "Dragon Claw"},
+}
+
+local function matchSpecificTool(t, targetName)
+    if not t or not t:IsA("Tool") or not targetName or targetName == "Current (Equipped)" then return false end
+    local aliases = FARM_WEAPON_ALIASES[targetName] or {targetName}
+    local tLow = string.lower(t.Name)
+    for _, a in ipairs(aliases) do
+        if string.find(tLow, string.lower(a), 1, true) then return true end
+    end
+    return false
+end
+
 local function equipWeapon(weaponOverride)
     local char, _, hum = getChar()
     if not char or not hum then return nil, false end
-    local tip = WEAPON_TIPS[weaponOverride or Config.FarmWeapon] or "Melee"
+    local mode = weaponOverride or Config.FarmWeapon
+    local tip = WEAPON_TIPS[mode] or "Melee"
+    local preferred = (mode == "Melee" and Config.SelectedFarmMelee) or (mode == "Sword" and Config.SelectedFarmSword) or nil
+    if preferred and preferred ~= "Current (Equipped)" then
+        for _, t in ipairs(char:GetChildren()) do
+            if matchSpecificTool(t, preferred) then return t, false end
+        end
+        local bp = LocalPlayer:FindFirstChild("Backpack")
+        if bp then
+            for _, t in ipairs(bp:GetChildren()) do
+                if matchSpecificTool(t, preferred) then
+                    hum:EquipTool(t)
+                    return t, true
+                end
+            end
+        end
+    end
     for _, t in ipairs(char:GetChildren()) do
         if t:IsA("Tool") and t.ToolTip == tip then return t, false end
     end
@@ -1392,6 +1427,76 @@ do
     refreshWeaponBtns()
     table.insert(toggleRefreshers, refreshWeaponBtns)
 end
+local function switchToSpecificWeapon(kind, itemName)
+    Config.FarmWeapon = kind
+    for _, r in ipairs(toggleRefreshers) do pcall(r) end
+    if not itemName or itemName == "Current (Equipped)" then
+        equipWeapon(kind)
+        notify("Farm Weapon", "Using current " .. kind)
+        return
+    end
+    task.spawn(function()
+        local char, _, hum = getChar()
+        for _, cont in ipairs({char, LocalPlayer:FindFirstChild("Backpack")}) do
+            if cont then
+                for _, t in ipairs(cont:GetChildren()) do
+                    if matchSpecificTool(t, itemName) then
+                        if hum and t.Parent ~= char then pcall(function() hum:EquipTool(t) end) end
+                        notify("Farm Weapon", "Switched to " .. itemName .. "!")
+                        return
+                    end
+                end
+            end
+        end
+        if kind == "Melee" then
+            local MELEE_REMOTES = {
+                ["Dark Step"]       = {"BuyBlackLeg"},
+                ["Electric"]        = {"BuyElectro"},
+                ["Water Kung Fu"]   = {"BuyFishmanKarate"},
+                ["Dragon Breath"]   = {"BlackbeardReward", "DragonClaw", "2"},
+                ["Superhuman"]      = {"BuySuperhuman"},
+                ["Death Step"]      = {"BuyDeathStep"},
+                ["Sharkman Karate"] = {"BuySharkmanKarate"},
+                ["Electric Claw"]   = {"BuyElectricClaw"},
+                ["Dragon Talon"]    = {"BuyDragonTalon"},
+                ["Godhuman"]        = {"BuyGodhuman"},
+                ["Sanguine Art"]    = {"BuySanguineArt"},
+            }
+            local args = MELEE_REMOTES[itemName]
+            if args then
+                local okChk, chkRes = pcall(function() return CommF_:InvokeServer(args[1], true) end)
+                if okChk and (chkRes == 1 or chkRes == true) then
+                    pcall(function() CommF_:InvokeServer(unpack(args)) end)
+                    task.wait(0.25)
+                    equipWeapon("Melee")
+                    notify("Farm Weapon", "Swapped free & equipped " .. itemName .. "!")
+                    return
+                end
+            end
+            notify("Farm Weapon", itemName .. " not owned yet - check Stats & Shop to buy/unlock.")
+        elseif kind == "Sword" then
+            local okInv, inv = pcall(function() return CommF_:InvokeServer("getInventory") end)
+            local owned = false
+            if okInv and type(inv) == "table" then
+                for _, it in ipairs(inv) do
+                    if type(it) == "table" and string.lower(tostring(it.Name)) == string.lower(itemName) then
+                        owned = true; break
+                    end
+                end
+            end
+            if owned then
+                pcall(function() CommF_:InvokeServer("LoadItem", itemName) end)
+                task.wait(0.25)
+                equipWeapon("Sword")
+                notify("Farm Weapon", "Loaded & equipped " .. itemName .. "!")
+            else
+                notify("Farm Weapon", itemName .. " not in Inventory yet - check Stats & Shop.")
+            end
+        end
+    end)
+end
+addDropdown(tabMain, "Farm Melee Type", {"Current (Equipped)", "Dark Step", "Electric", "Water Kung Fu", "Dragon Breath", "Superhuman", "Death Step", "Sharkman Karate", "Electric Claw", "Dragon Talon", "Godhuman", "Sanguine Art"}, "SelectedFarmMelee", function(v) switchToSpecificWeapon("Melee", v) end)
+addDropdown(tabMain, "Farm Sword Type", {"Current (Equipped)", "Katana", "Cutlass", "Dual Katana", "Iron Mace", "Shark Saw", "Triple Katana", "Pipe", "Dual-Headed Blade", "Soul Cane", "Bisento", "Saber", "Rengoku", "Buddy Sword", "Midnight Blade", "Saddi", "Shisui", "Wando", "True Triple Katana", "Yama", "Tushita", "Cursed Dual Katana"}, "SelectedFarmSword", function(v) switchToSpecificWeapon("Sword", v) end)
 addSlider(tabMain, "Farm Height (Studs)", 5, 60, "FarmHeight")
 addSlider(tabMain, "Flight Speed (Anti-Rubberband)", 100, 250, "TweenSpeed")
 addSlider(tabMain, "Fruit Finish HP % (Non-Melee)", 5, 60, "FruitFinishHPPercent")
