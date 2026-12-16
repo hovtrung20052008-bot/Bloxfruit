@@ -812,12 +812,13 @@ local function bringMobs(mobName, anchorPos)
     local enemies = workspace:FindFirstChild("Enemies")
     if not enemies then return end
     local safeAnchor = ensureClearHoverPos(anchorPos)
+    local maxRange = mobName and 2500 or Config.BringRange
     if sethiddenproperty then pcall(sethiddenproperty, LocalPlayer, "SimulationRadius", math.huge) end
     for _, e in ipairs(enemies:GetChildren()) do
         if not mobName or e.Name == mobName then
             local eHrp = e:FindFirstChild("HumanoidRootPart")
             local eHum = e:FindFirstChildOfClass("Humanoid")
-            if eHrp and eHum and eHum.Health > 0 and (eHrp.Position - safeAnchor).Magnitude <= Config.BringRange then
+            if eHrp and eHum and eHum.Health > 0 and (eHrp.Position - safeAnchor).Magnitude <= maxRange then
                 eHrp.CanCollide = false
                 eHrp.Anchored = false
                 local bp = eHrp:FindFirstChild("_BringBP")
