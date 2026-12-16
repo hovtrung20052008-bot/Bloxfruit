@@ -1694,7 +1694,7 @@ cancelActiveShopGoal = function(keepHelpers)
     isShopping = false
     stopTween()
 end
-local function travelAndInvokeBuy(itemName, entry)
+local function travelAndInvokeBuy(itemName, entry, goal)
     if entry.QuestRewardOnly then
         local owned = findOwnedToolByName(itemName) or getInventoryItemInfo(itemName)
         if owned then
@@ -1704,11 +1704,11 @@ local function travelAndInvokeBuy(itemName, entry)
         return false, "Kill Saber Expert after puzzle to receive Saber"
     end
     isShopping = true
-    if entry.Pos then
+    if entry.Pos and (not entry.Sea or entry.Sea == detectedRegion) then
         stopTween()
         statusText = "Moving to Seller: " .. itemName
         local deadline = os.clock() + 75
-        while alive and os.clock() < deadline do
+        while alive and isShopping and (not goal or activeShopGoal == goal) and os.clock() < deadline do
             local _, hrp = getChar()
             if not hrp then break end
             local dest = entry.Pos
@@ -1724,6 +1724,10 @@ local function travelAndInvokeBuy(itemName, entry)
             task.wait(0.15)
         end
         stopTween()
+        if not isShopping or (goal and activeShopGoal ~= goal) then
+            isShopping = false
+            return false, "Cancelled"
+        end
     end
     local ok, res = pcall(function() return CommF_:InvokeServer(unpack(entry.Args)) end)
     task.wait(0.25)
@@ -1754,7 +1758,12 @@ local function evaluateShopStep(category, itemName, entry, goal)
     local beli = getDataVal("Beli", 0)
     local frags = getDataVal("Fragments", 0)
 
-    -- 1. Check Sea requirement
+    -- 1. If Melee was already bought before, skip Sea/mastery/money/quest checks and free re-equip!
+    if category == "Melee" and isMeleeAlreadyBought(entry) then
+        return true, "Already bought! Free re-equipping...", nil
+    end
+
+    -- 2. Check Sea requirement
     if entry.Sea and entry.Sea ~= detectedRegion then
         if entry.Sea == 2 and detectedRegion == 1 then
             if lv >= 700 then
@@ -1792,12 +1801,9 @@ local function evaluateShopStep(category, itemName, entry, goal)
                     setShopHelper(goal, "AutoFarmLevel", true)
                 end
             end
+        elseif entry.Sea == 1 and detectedRegion > 1 and category ~= "Melee" then
+            return false, string.format("Need Sea 1 (Currently Sea %d) - Travel to Sea 1 first", detectedRegion), nil
         end
-    end
-
-    -- 1.5 If Melee was already bought before, skip all mastery/money/quest checks and free re-equip!
-    if category == "Melee" and isMeleeAlreadyBought(entry) then
-        return true, "Already bought! Free re-equipping...", nil
     end
 
     -- 2. Check Level requirement
@@ -1835,7 +1841,7 @@ local function evaluateShopStep(category, itemName, entry, goal)
                         end
                         return false, "Equipping/Buying " .. reqStyle .. " to check Mastery", function()
                             setShopHelper(goal, "AutoFarmLevel", false)
-                            travelAndInvokeBuy(reqStyle, reqEntry)
+                            travelAndInvokeBuy(reqStyle, reqEntry, goal)
                         end
                     end
                 else
@@ -1920,7 +1926,7 @@ local function evaluateShopStep(category, itemName, entry, goal)
                 if not goal.StartedElectricTalk then
                     goal.StartedElectricTalk = true
                     local dl = os.clock() + 30
-                    while alive and os.clock() < dl do
+                    while alive and isShopping and activeShopGoal == goal and os.clock() < dl do
                         local _, hrp = getChar()
                         local dest = entry.Pos
                         local npcs = workspace:FindFirstChild("NPCs")
@@ -1986,7 +1992,7 @@ local function evaluateShopStep(category, itemName, entry, goal)
                     end
                     if foundBolt and foundPart then
                         local dlB = os.clock() + 20
-                        while alive and os.clock() < dlB and foundBolt.Parent do
+                        while alive and isShopping and activeShopGoal == goal and os.clock() < dlB and foundBolt.Parent do
                             local _, hrp = getChar()
                             if not hrp then break end
                             if (hrp.Position - foundPart.Position).Magnitude <= 12 then
@@ -2021,7 +2027,7 @@ local function evaluateShopStep(category, itemName, entry, goal)
                     isShopping = true
                     local libDoor = Vector3.new(6371, 297, -6842)
                     local dl = os.clock() + 30
-                    while alive and os.clock() < dl do
+                    while alive and isShopping and activeShopGoal == goal and os.clock() < dl do
                         local _, hrp = getChar()
                         if not hrp or (hrp.Position - libDoor).Magnitude <= 8 then break end
                         tweenTo(CFrame.new(libDoor))
@@ -2070,7 +2076,7 @@ local function evaluateShopStep(category, itemName, entry, goal)
                 isShopping = true
                 local heroPos = entry.Pos
                 local dl1 = os.clock() + 30
-                while alive and os.clock() < dl1 do
+                while alive and isShopping and activeShopGoal == goal and os.clock() < dl1 do
                     local _, hrp = getChar()
                     if not hrp or (hrp.Position - heroPos).Magnitude <= 10 then break end
                     tweenTo(CFrame.new(heroPos + Vector3.new(0, 3, 0)))
@@ -2080,7 +2086,7 @@ local function evaluateShopStep(category, itemName, entry, goal)
                 pcall(function() CommF_:InvokeServer("BuyElectricClaw", "Start") end)
                 local mansionPos = Vector3.new(-12550, 337, -7505)
                 local dl2 = os.clock() + 30
-                while alive and os.clock() < dl2 do
+                while alive and isShopping and activeShopGoal == goal and os.clock() < dl2 do
                     local _, hrp = getChar()
                     if not hrp or (hrp.Position - mansionPos).Magnitude <= 18 then break end
                     local rem = math.max(0, dl2 - os.clock())
@@ -2190,11 +2196,11 @@ local function getMissingRequirementsList(category, itemName)
     local beli = getDataVal("Beli", 0)
     local frags = getDataVal("Fragments", 0)
 
-    if entry.Sea and entry.Sea ~= detectedRegion then
-        table.insert(missing, string.format("Sea %d (Currently Sea %d)", entry.Sea, detectedRegion))
-    end
     if category == "Melee" and isMeleeAlreadyBought(entry) then
         return missing
+    end
+    if entry.Sea and entry.Sea ~= detectedRegion and not (category == "Melee" and entry.Sea == 1 and detectedRegion > 1) then
+        table.insert(missing, string.format("Sea %d (Currently Sea %d)", entry.Sea, detectedRegion))
     end
     if entry.MinLv and lv < entry.MinLv then
         table.insert(missing, string.format("Lv.%d (Have %d)", entry.MinLv, lv))
@@ -2337,7 +2343,7 @@ local function tryRemoteBuy(category, itemName)
                 stopShopGoalHelpers(goal)
                 shopGoalLbl.TextColor3 = Color3.fromRGB(150, 240, 175)
                 shopGoalLbl.Text = string.format("  Shop Goal: %s\n  Requirements met! Buying from seller...", itemName)
-                local bought, res = travelAndInvokeBuy(itemName, entry)
+                local bought, res = travelAndInvokeBuy(itemName, entry, goal)
                 if bought then
                     notify("Shop", "Purchased & equipped " .. itemName .. "!")
                     shopGoalLbl.TextColor3 = Color3.fromRGB(150, 240, 175)
@@ -2374,12 +2380,9 @@ local function tryRemoteBuy(category, itemName)
 end
 
 addButton(tabStatsShop, "Cancel Shop Auto-Goal", function()
-    if activeShopGoal then
-        local name = activeShopGoal.ItemName
-        stopShopGoalHelpers(activeShopGoal)
-        activeShopGoal = nil
-        shopGoalLbl.TextColor3 = Color3.fromRGB(255, 220, 140)
-        shopGoalLbl.Text = "  Shop Goal: Cancelled (" .. name .. ")"
+    if activeShopGoal or isShopping then
+        local name = activeShopGoal and activeShopGoal.ItemName or "Shop"
+        cancelActiveShopGoal(false)
         notify("Shop", "Cancelled auto-goal for " .. name)
     else
         shopGoalLbl.TextColor3 = Color3.fromRGB(255, 220, 140)
