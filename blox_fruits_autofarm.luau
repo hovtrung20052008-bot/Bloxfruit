@@ -818,18 +818,23 @@ local function bringMobs(mobName, anchorPos)
             local eHrp = e:FindFirstChild("HumanoidRootPart")
             local eHum = e:FindFirstChildOfClass("Humanoid")
             if eHrp and eHum and eHum.Health > 0 and (eHrp.Position - safeAnchor).Magnitude <= Config.BringRange then
-                for _, bp in ipairs(e:GetDescendants()) do
-                    if bp:IsA("BasePart") then
-                        bp.CanCollide = false
-                        bp.CanTouch = false
-                    end
+                eHrp.CanCollide = false
+                eHrp.Anchored = false
+                local bp = eHrp:FindFirstChild("_BringBP")
+                if not bp then
+                    bp = Instance.new("BodyPosition")
+                    bp.Name = "_BringBP"
+                    bp.MaxForce = Vector3.new(1e9, 1e9, 1e9)
+                    bp.P = 25000
+                    bp.D = 600
+                    bp.Parent = eHrp
                 end
+                bp.Position = safeAnchor
                 eHrp.CFrame = CFrame.new(safeAnchor)
                 eHrp.AssemblyLinearVelocity = Vector3.zero
                 eHrp.AssemblyAngularVelocity = Vector3.zero
                 eHum.WalkSpeed = 0
                 eHum.JumpPower = 0
-                eHum.PlatformStand = true
             end
         end
     end
@@ -1393,16 +1398,27 @@ addToggle(tabMain, "Skill Reach Assist (Lift Mobs + Aim)", "SkillReachAssist")
 addToggle(tabMain, "Auto Dodge Skills (Safe Orbit)", "AutoDodge")
 addToggle(tabMain, "View Cam Lock While Farming", "AutoCamAim")
 addToggle(tabMain, "Auto Farm Level (Lv.1 -> Max)", "AutoFarmLevel", function(v)
-    if v and cancelActiveShopGoal then cancelActiveShopGoal(true) end
-    if not v and not Config.AutoBossOnly then pcall(stopTween); statusText = "Idle" end
+    if v then
+        Config.FastAttack = true
+        Config.AutoQuest = true
+        Config.BringMobs = true
+        Config.AutoHaki = true
+        Config.AutoKenHaki = true
+        if cancelActiveShopGoal then cancelActiveShopGoal(true) end
+    elseif not Config.AutoBossOnly then
+        pcall(stopTween); statusText = "Idle"
+    end
 end)
 addToggle(tabMain, "Kill Island Boss First (When Spawned)", "AutoBossFirst")
-addToggle(tabMain, "Boss Farm Only (All Map Bosses + Quest + Hop)", "AutoBossOnly", function(v) if v and cancelActiveShopGoal then cancelActiveShopGoal(true) end end)
-addToggle(tabMain, "Fast Attack (Client M1/Skill)", "FastAttack")
-addToggle(tabMain, "Auto Quest (Accept & Turn-in)", "AutoQuest")
-addToggle(tabMain, "Bring Mobs (AoE Pull)", "BringMobs")
-addToggle(tabMain, "Auto Haki (Buso)", "AutoHaki")
-addToggle(tabMain, "Auto Ken / Observation Haki", "AutoKenHaki")
+addToggle(tabMain, "Boss Farm Only (All Map Bosses + Quest + Hop)", "AutoBossOnly", function(v)
+    if v then
+        Config.FastAttack = true
+        Config.AutoQuest = true
+        Config.AutoHaki = true
+        Config.AutoKenHaki = true
+        if cancelActiveShopGoal then cancelActiveShopGoal(true) end
+    end
+end)
 
 addSection(tabMain, "2x EXP Codes, Unlocks & Legacy")
 addButton(tabMain, "Apply x2 EXP & Money/Beli Codes", function()
