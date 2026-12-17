@@ -4381,7 +4381,7 @@ task.spawn(function()
 
                         if raidTarget and raidTarget:FindFirstChild("HumanoidRootPart") then
                             raidFastTick = true
-                            statusText = "Raid Combat: " .. raidTarget.Name
+                            statusText = "Raid Combat (Fast M1): " .. raidTarget.Name
                             local centerPos = raidTarget.HumanoidRootPart.Position
                             local bestIslDist = math.huge
                             for _, ri in ipairs(raidIslands) do
@@ -4392,23 +4392,22 @@ task.spawn(function()
                                 end
                             end
                             local groundPos = getSafeGroundPos(centerPos)
-                            local raidHover = ensureClearHoverPos(groundPos + Vector3.new(0, 75, 0))
+                            local _, _, rHum = getChar()
+                            if rHum then
+                                if (getgenv()._lastRaidHP and rHum.Health < getgenv()._lastRaidHP) or (rHum.MaxHealth > 0 and rHum.Health < rHum.MaxHealth * 0.65) then
+                                    getgenv()._raidEvadeUntil = os.clock() + 1.0
+                                end
+                                getgenv()._lastRaidHP = rHum.Health
+                            end
+                            local evading = os.clock() < (getgenv()._raidEvadeUntil or 0)
+                            local raidHover = ensureClearHoverPos(groundPos + Vector3.new(0, evading and 65 or 10, 0))
                             if tweenTo(CFrame.new(raidHover)) then
                                 Config.FastAttack = true
                                 Config.AutoHaki = true
                                 bringMobs(nil, groundPos, 1500)
-                                getgenv()._BloxAimTargetPos = groundPos
-                                getgenv()._BloxAimTargetPart = raidTarget.HumanoidRootPart
-                                if os.clock() - (getgenv()._lastRaidSkillAt or 0) >= 0.45 then
-                                    getgenv()._lastRaidSkillAt = os.clock()
-                                    local fruitTool = findOwnedToolByName("Fruit")
-                                    if fruitTool then
-                                        useFruitSkills(groundPos, fruitTool, raidTarget.HumanoidRootPart)
-                                    else
-                                        useFruitSkills(groundPos, nil, raidTarget.HumanoidRootPart)
-                                    end
+                                if not evading then
+                                    attackTarget(raidTarget)
                                 end
-                                attackTarget(raidTarget)
                             end
                         elseif #raidIslands > 0 then
                             raidFastTick = true
@@ -4782,7 +4781,7 @@ task.spawn(function()
                 for _, c in ipairs(workspace.ChestModels:GetChildren()) do ensureHL(c, "HL_Chest", Color3.fromRGB(80, 255, 140)) end
             end
         end)
-        task.wait(raidFastTick and 0.02 or 0.8)
+        task.wait(raidFastTick and 0.01 or 0.8)
     end
 end)
 
