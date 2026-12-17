@@ -5129,12 +5129,15 @@ task.spawn(function()
                     local locs = wo and wo:FindFirstChild("Locations")
                     local raidIslands = {}
                     if locs and myHrp then
-                        for idx = 5, 1, -1 do
+                        for idx = 1, 5 do
                             local isl = locs:FindFirstChild("Island " .. idx)
                             if isl and isl:IsA("BasePart") and (isl.Position - myHrp.Position).Magnitude <= 8000 then
                                 table.insert(raidIslands, {Index = idx, Part = isl})
                             end
                         end
+                        table.sort(raidIslands, function(a, b)
+                            return (a.Part.Position - myHrp.Position).Magnitude < (b.Part.Position - myHrp.Position).Magnitude
+                        end)
                     end
 
                     local inRaid = false
@@ -5182,11 +5185,12 @@ task.spawn(function()
                         if raidTarget and raidTarget:FindFirstChild("HumanoidRootPart") then
                             raidFastTick = true
                             statusText = "Raid Combat (Fast M1): " .. raidTarget.Name
-                            local centerPos = raidTarget.HumanoidRootPart.Position
+                            local mobPos = raidTarget.HumanoidRootPart.Position
+                            local centerPos = mobPos
                             local bestIslDist = math.huge
                             for _, ri in ipairs(raidIslands) do
-                                local dIsl = (ri.Part.Position - raidTarget.HumanoidRootPart.Position).Magnitude
-                                if dIsl < bestIslDist and dIsl <= 1200 then
+                                local dIsl = (ri.Part.Position - mobPos).Magnitude
+                                if dIsl < bestIslDist and dIsl <= 1200 and math.abs(ri.Part.Position.Y - mobPos.Y) <= 45 then
                                     bestIslDist = dIsl
                                     centerPos = ri.Part.Position
                                 end
@@ -5208,17 +5212,32 @@ task.spawn(function()
                                 end
                             end
                             if mobCasting then
-                                getgenv()._raidEvadeUntil = math.max(getgenv()._raidEvadeUntil or 0, os.clock() + 0.65)
+                                getgenv()._raidEvadeUntil = math.max(getgenv()._raidEvadeUntil or 0, os.clock() + 0.6)
                             end
                             if rHum then
-                                if (getgenv()._lastRaidHP and rHum.Health < getgenv()._lastRaidHP) or (rHum.MaxHealth > 0 and rHum.Health < rHum.MaxHealth * 0.75) then
-                                    getgenv()._raidEvadeUntil = os.clock() + 0.9
+                                if getgenv()._lastRaidHP and rHum.Health < (getgenv()._lastRaidHP - 1) then
+                                    getgenv()._raidEvadeUntil = math.max(getgenv()._raidEvadeUntil or 0, os.clock() + 0.75)
                                 end
                                 getgenv()._lastRaidHP = rHum.Health
                             end
                             local evading = os.clock() < (getgenv()._raidEvadeUntil or 0)
-                            local raidHover = ensureClearHoverPos(groundPos + Vector3.new(0, evading and 80 or 32, 0))
-                            if tweenTo(CFrame.new(raidHover)) then
+                            local raidHover = ensureClearHoverPos(groundPos + Vector3.new(0, evading and 65 or 32, 0))
+                            local horizDist = myHrp and Vector3.new(raidHover.X - myHrp.Position.X, 0, raidHover.Z - myHrp.Position.Z).Magnitude or 999
+                            if horizDist > 40 then
+                                tweenTo(CFrame.new(raidHover))
+                            else
+                                if activeTween then
+                                    pcall(function() activeTween:Cancel() end)
+                                    activeTween = nil
+                                end
+                                setFlightState(false)
+                                steadyHoverPos = raidHover
+                                if myHrp then
+                                    myHrp.Anchored = true
+                                    myHrp.CFrame = CFrame.new(raidHover)
+                                    myHrp.AssemblyLinearVelocity = Vector3.zero
+                                    myHrp.AssemblyAngularVelocity = Vector3.zero
+                                end
                                 Config.FastAttack = true
                                 Config.AutoHaki = true
                                 Config.AutoKenHaki = true
@@ -5231,7 +5250,7 @@ task.spawn(function()
                             raidFastTick = true
                             local nextIsl = raidIslands[1]
                             statusText = string.format("Raid: Moving to Island %d", nextIsl.Index)
-                            local islDest = Vector3.new(nextIsl.Part.Position.X, math.max(nextIsl.Part.Position.Y + 60, 95), nextIsl.Part.Position.Z)
+                            local islDest = Vector3.new(nextIsl.Part.Position.X, math.clamp(nextIsl.Part.Position.Y + 35, 35, 220), nextIsl.Part.Position.Z)
                             tweenTo(CFrame.new(islDest))
                         else
                             statusText = "Raid: Waiting for wave..."
