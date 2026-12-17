@@ -4396,7 +4396,18 @@ task.spawn(function()
                             if tweenTo(CFrame.new(raidHover)) then
                                 Config.FastAttack = true
                                 Config.AutoHaki = true
-                                bringMobs(nil, raidHover - Vector3.new(0, 10, 0), 1500)
+                                bringMobs(nil, groundPos, 1500)
+                                getgenv()._BloxAimTargetPos = groundPos
+                                getgenv()._BloxAimTargetPart = raidTarget.HumanoidRootPart
+                                if os.clock() - (getgenv()._lastRaidSkillAt or 0) >= 0.45 then
+                                    getgenv()._lastRaidSkillAt = os.clock()
+                                    local fruitTool = findOwnedToolByName("Fruit")
+                                    if fruitTool then
+                                        useFruitSkills(groundPos, fruitTool, raidTarget.HumanoidRootPart)
+                                    else
+                                        useFruitSkills(groundPos, nil, raidTarget.HumanoidRootPart)
+                                    end
+                                end
                                 attackTarget(raidTarget)
                             end
                         elseif #raidIslands > 0 then
