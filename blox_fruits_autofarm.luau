@@ -84,7 +84,7 @@ do
         GameData = {
             PlaceToRegion = {[2753915549] = 1, [127888232241302] = 1, [4442272183] = 2, [7449423635] = 3},
             Quests = {}, Islands = {[1] = {}, [2] = {}, [3] = {}},
-            Raids = {Chips = {"Flame", "Ice", "Light", "Magma", "Buddha", "Dough"}},
+            Raids = {Chips = {"Flame", "Ice", "Sand", "Dark", "Light", "Magma", "Quake", "Buddha", "Spider", "Phoenix", "Dough"}},
             StoryGates = {}, StyleUnlocks = {}, ItemUnlocks = {}, SeaEventsData = {},
         }
     end
@@ -5187,17 +5187,9 @@ task.spawn(function()
                         if raidTarget and raidTarget:FindFirstChild("HumanoidRootPart") then
                             raidFastTick = true
                             statusText = "Raid Combat (Fast M1): " .. raidTarget.Name
+                            -- Unified across all 11 raid themes (Light-style): anchor directly above live mob ground, never off-center island markers
                             local mobPos = raidTarget.HumanoidRootPart.Position
-                            local centerPos = mobPos
-                            local bestIslDist = math.huge
-                            for _, ri in ipairs(raidIslands) do
-                                local dIsl = (ri.Part.Position - mobPos).Magnitude
-                                if dIsl < bestIslDist and dIsl <= 1200 and math.abs(ri.Part.Position.Y - mobPos.Y) <= 45 then
-                                    bestIslDist = dIsl
-                                    centerPos = ri.Part.Position
-                                end
-                            end
-                            local groundPos = getSafeGroundPos(centerPos)
+                            local groundPos = getSafeGroundPos(mobPos)
                             local _, _, rHum = getChar()
                             local mobCasting = false
                             if enemies then
@@ -5252,7 +5244,8 @@ task.spawn(function()
                             raidFastTick = true
                             local nextIsl = raidIslands[1]
                             statusText = string.format("Raid: Moving to Island %d", nextIsl.Index)
-                            local islDest = Vector3.new(nextIsl.Part.Position.X, math.clamp(nextIsl.Part.Position.Y + 18, 20, 140), nextIsl.Part.Position.Z)
+                            local islGround = getSafeGroundPos(nextIsl.Part.Position)
+                            local islDest = Vector3.new(islGround.X, islGround.Y + 14, islGround.Z)
                             tweenTo(CFrame.new(islDest))
                         else
                             statusText = "Raid: Waiting for wave..."
