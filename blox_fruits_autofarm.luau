@@ -89,7 +89,7 @@ local Config = {
     LegacyRoutine     = "Bartilo", -- "Bartilo" | "Rip Indra" | "Factory" | "Shanks" | "Cake Prince" | "Auto Law" | "Phoenix"
     RunLegacyRoutine  = false,
     TweenSpeed        = 200,
-    FarmHeight        = 7,
+    FarmHeight        = 9,
     AutoDodge         = false,
     DodgeRadius       = 18,
     FruitFinishHPPercent = 20,
@@ -765,12 +765,13 @@ local function attackTarget(mob)
         end
         if #hits > 0 then
             pcall(function()
-                RegisterAttack:FireServer(0)
-                RegisterHit:FireServer(hits[1][2], hits)
-                -- Also dispatch per-target hit for each extra enemy in range (ensures AoE even if server caps multi-hit)
-                local cap = math.min(#hits, 12)
-                for i = 2, cap do
-                    RegisterHit:FireServer(hits[i][2], {hits[i]})
+                local cap = math.min(#hits, 14)
+                for _ = 1, 2 do
+                    RegisterAttack:FireServer(0)
+                    RegisterHit:FireServer(hits[1][2], hits)
+                    for i = 2, cap do
+                        RegisterHit:FireServer(hits[i][2], {hits[i]})
+                    end
                 end
             end)
         end
@@ -984,17 +985,19 @@ local function findIslandBoss(nearPos)
     local bossNames = {}
     if es then
         for _, v in ipairs(es:GetChildren()) do
-            if string.find(v.Name, "[Boss]", 1, true) and (v.Position - nearPos).Magnitude <= 1400 then
+            if string.find(v.Name, "[Boss]", 1, true) and (v.Position - nearPos).Magnitude <= 1800 then
                 local cleanName = (v.Name:gsub("%s*%[Lv%.%s*%d+%]%s*%[Boss%]", "")):gsub("^%s*(.-)%s*$", "%1")
                 bossNames[cleanName] = true
             end
         end
     end
     for _, e in ipairs(enemies:GetChildren()) do
-        if bossNames[e.Name] or string.find(e.Name, "Boss", 1, true) then
+        local bq = BOSS_QUESTS[e.Name]
+        local isRegionBoss = bq and bq.Region == detectedRegion
+        if bossNames[e.Name] or isRegionBoss or string.find(e.Name, "Boss", 1, true) then
             local eHrp = e:FindFirstChild("HumanoidRootPart")
             local eHum = e:FindFirstChildOfClass("Humanoid")
-            if eHrp and eHum and eHum.Health > 0 and (eHrp.Position - nearPos).Magnitude <= 1400 then
+            if eHrp and eHum and eHum.Health > 0 and (eHrp.Position - nearPos).Magnitude <= 1800 then
                 return e
             end
         end
@@ -4127,10 +4130,13 @@ task.spawn(function()
                             end
                             local bHrp = boss.HumanoidRootPart
                             if enterPortalIfNeeded(bHrp.Position) then statusText = "Entering Portal..."; return end
-                            local bHover = ensureClearHoverPos(bHrp.Position + Vector3.new(0, Config.FarmHeight, 0))
+                            local bGround = getSafeGroundPos(bHrp.Position)
+                            local bHover = ensureClearHoverPos(bGround + Vector3.new(0, Config.FarmHeight, 0))
                             local atBoss = tweenTo(CFrame.new(bHover))
-                            if atBoss then
+                            local _, myHrpB = getChar()
+                            if atBoss or (myHrpB and (myHrpB.Position - bHrp.Position).Magnitude <= 26) then
                                 statusText = "Island Boss: " .. boss.Name
+                                lastFarmProgressAt = os.clock()
                                 attackTarget(boss)
                             else
                                 statusText = "Moving to Boss: " .. boss.Name
@@ -4228,7 +4234,7 @@ task.spawn(function()
             warn("[AutoFarm]", errLoop)
             statusText = "Err: " .. tostring(errLoop)
         end
-        task.wait(worked and (Config.FastAttack and 0.015 or 0.12) or 0.25)
+        task.wait(worked and (Config.FastAttack and 0.01 or 0.1) or 0.25)
     end
 end)
 end
