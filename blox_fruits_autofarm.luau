@@ -1120,19 +1120,14 @@ local function bringMobs(mobName, anchorPos, rangeOverride)
     if not Config.BringMobs and not rangeOverride then return end
     local safeAnchor = ensureClearHoverPos(anchorPos)
     local maxRange = rangeOverride or (mobName and 2500 or Config.BringRange)
-    local raidOnly = math.abs(safeAnchor.X) > GameDetection.Constants.RaidCoordThreshold
     if sethiddenproperty then pcall(sethiddenproperty, LocalPlayer, "SimulationRadius", math.huge) end
-    local list = (raidOnly and workspace:FindFirstChild("Enemies")) and workspace.Enemies:GetChildren() or getRegisteredEnemies()
-    for _, e in ipairs(list) do
+    for _, e in ipairs(getRegisteredEnemies()) do
         if not mobName or e.Name == mobName then
             local eHrp = e:FindFirstChild("HumanoidRootPart")
             local eHum = e:FindFirstChildOfClass("Humanoid")
-            if eHrp and eHum and eHum.Health > 0 and (not raidOnly or math.abs(eHrp.Position.X) > GameDetection.Constants.RaidCoordThreshold) and (eHrp.Position - safeAnchor).Magnitude <= maxRange then
+            if eHrp and eHum and eHum.Health > 0 and (eHrp.Position - safeAnchor).Magnitude <= maxRange then
                 eHrp.CanCollide = false
                 eHrp.Anchored = false
-                if raidOnly then
-                    eHrp.Size = Vector3.new(28, 28, 28)
-                end
                 local bp = eHrp:FindFirstChild("_BringBP")
                 if not bp then
                     bp = Instance.new("BodyPosition")
@@ -5174,7 +5169,7 @@ task.spawn(function()
                                 if eHrp and eHum and eHum.Health > 0 and math.abs(eHrp.Position.X) > GameDetection.Constants.RaidCoordThreshold then
                                     raidEnemyCount = raidEnemyCount + 1
                                     local d = (eHrp.Position - myHrp.Position).Magnitude
-                                    if d <= 8000 and d < bestDist then
+                                    if d <= 3500 and d < bestDist then
                                         bestDist = d
                                         raidTarget = e
                                     end
@@ -5223,12 +5218,11 @@ task.spawn(function()
                             end
                             local evading = os.clock() < (getgenv()._raidEvadeUntil or 0)
                             local raidHover = ensureClearHoverPos(groundPos + Vector3.new(0, evading and 80 or 32, 0))
-                            local pullSpot = groundPos + Vector3.new(0, 21, 0)
-                            Config.FastAttack = true
-                            Config.AutoHaki = true
-                            Config.AutoKenHaki = true
-                            bringMobs(nil, pullSpot, 8000)
                             if tweenTo(CFrame.new(raidHover)) then
+                                Config.FastAttack = true
+                                Config.AutoHaki = true
+                                Config.AutoKenHaki = true
+                                bringMobs(nil, groundPos + Vector3.new(0, 21, 0), 3500)
                                 if not evading then
                                     attackTarget(raidTarget)
                                 end
