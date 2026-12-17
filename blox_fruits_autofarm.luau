@@ -4294,6 +4294,7 @@ task.spawn(function()
     end
 
     while alive do
+        local raidFastTick = false
         pcall(function()
             if os.clock() - lastPruneAt >= 60 then
                 lastPruneAt = os.clock()
@@ -4369,20 +4370,32 @@ task.spawn(function()
                         end
 
                         if raidTarget and raidTarget:FindFirstChild("HumanoidRootPart") then
+                            raidFastTick = true
                             statusText = "Raid Combat (High Air): " .. raidTarget.Name
                             local groundPos = getSafeGroundPos(raidTarget.HumanoidRootPart.Position)
                             local highHover = ensureClearHoverPos(groundPos + Vector3.new(0, 55, 0))
                             if tweenTo(CFrame.new(highHover)) then
+                                Config.FastAttack = true
+                                Config.AutoHaki = true
                                 -- Bring all raid mobs (including the Boss) together at groundPos
                                 bringMobs(nil, groundPos, 750)
-                                -- Aim skills down at the ground stack from +55 studs high (safe from mob/boss skills)
-                                useFruitSkills(groundPos, nil, raidTarget.HumanoidRootPart)
-                                -- Brief micro-dip to +9 studs so RE/RegisterHit lands on the ground stack, then snap back to +55 studs
+                                -- Aim skills down at the ground stack (throttled so skills don't stall M1 burst)
+                                if os.clock() - (getgenv()._lastRaidSkillAt or 0) >= 0.8 then
+                                    getgenv()._lastRaidSkillAt = os.clock()
+                                    useFruitSkills(groundPos, nil, raidTarget.HumanoidRootPart)
+                                end
+                                -- Fast 6-hit burst at +9 studs so RE/RegisterHit shreds the ground stack, then snap back to +55 studs
                                 local _, rHrp = getChar()
                                 if rHrp then
                                     rHrp.CFrame = CFrame.new(groundPos + Vector3.new(0, 9, 0))
-                                    attackTarget(raidTarget)
-                                    task.wait(0.02)
+                                    for _ = 1, 6 do
+                                        if not alive or not Config.AutoRaid then break end
+                                        local rHum = raidTarget:FindFirstChildOfClass("Humanoid")
+                                        if not raidTarget.Parent or not rHum or rHum.Health <= 0 then break end
+                                        bringMobs(nil, groundPos, 750)
+                                        attackTarget(raidTarget)
+                                        task.wait(0.015)
+                                    end
                                     rHrp.CFrame = CFrame.new(highHover)
                                 end
                             end
@@ -4527,7 +4540,10 @@ task.spawn(function()
                             end
                         end
                     end
-                    pcall(function() CommF_:InvokeServer("Awakener", "Awaken") end)
+                    if not inRaid and os.clock() - (getgenv()._lastAwakenCheck or 0) >= 5 then
+                        getgenv()._lastAwakenCheck = os.clock()
+                        pcall(function() CommF_:InvokeServer("Awakener", "Awaken") end)
+                    end
                 end
             end
 
@@ -4753,7 +4769,7 @@ task.spawn(function()
                 for _, c in ipairs(workspace.ChestModels:GetChildren()) do ensureHL(c, "HL_Chest", Color3.fromRGB(80, 255, 140)) end
             end
         end)
-        task.wait(0.8)
+        task.wait(raidFastTick and 0.02 or 0.8)
     end
 end)
 
