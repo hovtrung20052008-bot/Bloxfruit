@@ -4334,21 +4334,23 @@ task.spawn(function()
                     local raidTimer = topList and topList:FindFirstChild("RaidTimer")
                     local timerActive = raidTimer and raidTimer:IsA("GuiObject") and raidTimer.Visible
 
+                    local _, myHrp, myHum = getChar()
                     local wo = workspace:FindFirstChild("_WorldOrigin")
                     local locs = wo and wo:FindFirstChild("Locations")
                     local raidIslands = {}
-                    if locs then
+                    if locs and myHrp then
                         for idx = 5, 1, -1 do
                             local isl = locs:FindFirstChild("Island " .. idx)
-                            if isl and isl:IsA("BasePart") then
+                            if isl and isl:IsA("BasePart") and (isl.Position - myHrp.Position).Magnitude <= 8000 then
                                 table.insert(raidIslands, {Index = idx, Part = isl})
                             end
                         end
                     end
 
-                    local _, myHrp, myHum = getChar()
                     local inRaid = false
                     if timerActive then
+                        inRaid = true
+                    elseif myHrp and math.abs(myHrp.Position.X) > 25000 then
                         inRaid = true
                     elseif #raidIslands > 0 and myHrp then
                         for _, ri in ipairs(raidIslands) do
@@ -4360,29 +4362,18 @@ task.spawn(function()
                     end
 
                     if inRaid then
-                        -- Strictly pick enemies INSIDE the raid islands (never open-world enemies outside the raid!)
+                        -- Strictly pick enemies INSIDE our own raid instance (never open-world or other-party raids!)
                         local raidTarget, bestDist = nil, math.huge
                         local enemies = workspace:FindFirstChild("Enemies")
                         if enemies and myHrp then
                             for _, e in ipairs(enemies:GetChildren()) do
                                 local eHrp = e:FindFirstChild("HumanoidRootPart")
                                 local eHum = e:FindFirstChildOfClass("Humanoid")
-                                if eHrp and eHum and eHum.Health > 0 then
-                                    local onRaidIsland = (#raidIslands == 0) and ((eHrp.Position - myHrp.Position).Magnitude <= 950)
-                                    if not onRaidIsland then
-                                        for _, ri in ipairs(raidIslands) do
-                                            if (eHrp.Position - ri.Part.Position).Magnitude <= 950 then
-                                                onRaidIsland = true
-                                                break
-                                            end
-                                        end
-                                    end
-                                    if onRaidIsland then
-                                        local d = (eHrp.Position - myHrp.Position).Magnitude
-                                        if d < bestDist then
-                                            bestDist = d
-                                            raidTarget = e
-                                        end
+                                if eHrp and eHum and eHum.Health > 0 and math.abs(eHrp.Position.X) > 25000 then
+                                    local d = (eHrp.Position - myHrp.Position).Magnitude
+                                    if d <= 3500 and d < bestDist then
+                                        bestDist = d
+                                        raidTarget = e
                                     end
                                 end
                             end
@@ -4392,28 +4383,28 @@ task.spawn(function()
                             raidFastTick = true
                             statusText = "Raid Combat (High Air): " .. raidTarget.Name
                             local groundPos = getSafeGroundPos(raidTarget.HumanoidRootPart.Position)
-                            local highHover = ensureClearHoverPos(groundPos + Vector3.new(0, 55, 0))
+                            local highHover = ensureClearHoverPos(groundPos + Vector3.new(0, 60, 0))
                             if tweenTo(CFrame.new(highHover)) then
                                 Config.FastAttack = true
                                 Config.AutoHaki = true
-                                -- Bring all raid mobs (including the Boss) together at groundPos
-                                bringMobs(nil, groundPos, 750)
-                                -- Aim skills down at the ground stack (throttled so skills don't stall M1 burst)
+                                -- Bring all raid mobs (including the Boss) across the island together at groundPos
+                                bringMobs(nil, groundPos, 1500)
+                                -- Aim skills down at the ground stack from +60 studs high (safe from mob/boss skills)
                                 if os.clock() - (getgenv()._lastRaidSkillAt or 0) >= 0.8 then
                                     getgenv()._lastRaidSkillAt = os.clock()
                                     useFruitSkills(groundPos, nil, raidTarget.HumanoidRootPart)
                                 end
-                                -- Fast 6-hit burst at +9 studs so RE/RegisterHit shreds the ground stack, then snap back to +55 studs
+                                -- Ultra-brief dip to +11 studs for 3 fast hits, then snap immediately back to +60 studs
                                 local _, rHrp = getChar()
                                 if rHrp then
-                                    rHrp.CFrame = CFrame.new(groundPos + Vector3.new(0, 9, 0))
-                                    for _ = 1, 6 do
+                                    rHrp.CFrame = CFrame.new(groundPos + Vector3.new(0, 11, 0))
+                                    for _ = 1, 3 do
                                         if not alive or not Config.AutoRaid then break end
                                         local rHum = raidTarget:FindFirstChildOfClass("Humanoid")
                                         if not raidTarget.Parent or not rHum or rHum.Health <= 0 then break end
-                                        bringMobs(nil, groundPos, 750)
+                                        bringMobs(nil, groundPos, 1500)
                                         attackTarget(raidTarget)
-                                        task.wait(0.015)
+                                        task.wait(0.01)
                                     end
                                     rHrp.CFrame = CFrame.new(highHover)
                                 end
