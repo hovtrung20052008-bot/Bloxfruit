@@ -853,12 +853,12 @@ local function getSafeSidePos(centerPos)
     return centerPos + Vector3.new(0, 6, 0)
 end
 
-local function bringMobs(mobName, anchorPos)
-    if not Config.BringMobs then return end
+local function bringMobs(mobName, anchorPos, rangeOverride)
+    if not Config.BringMobs and not rangeOverride then return end
     local enemies = workspace:FindFirstChild("Enemies")
     if not enemies then return end
     local safeAnchor = ensureClearHoverPos(anchorPos)
-    local maxRange = mobName and 2500 or Config.BringRange
+    local maxRange = rangeOverride or (mobName and 2500 or Config.BringRange)
     if sethiddenproperty then pcall(sethiddenproperty, LocalPlayer, "SimulationRadius", math.huge) end
     for _, e in ipairs(enemies:GetChildren()) do
         if not mobName or e.Name == mobName then
@@ -4369,11 +4369,22 @@ task.spawn(function()
                         end
 
                         if raidTarget and raidTarget:FindFirstChild("HumanoidRootPart") then
-                            statusText = "Raid Combat: " .. raidTarget.Name
-                            local rHover = ensureClearHoverPos(raidTarget.HumanoidRootPart.Position + Vector3.new(0, Config.FarmHeight, 0))
-                            if tweenTo(CFrame.new(rHover)) then
-                                bringMobs(nil, raidTarget.HumanoidRootPart.Position)
-                                attackTarget(raidTarget)
+                            statusText = "Raid Combat (High Air): " .. raidTarget.Name
+                            local groundPos = getSafeGroundPos(raidTarget.HumanoidRootPart.Position)
+                            local highHover = ensureClearHoverPos(groundPos + Vector3.new(0, 32, 0))
+                            if tweenTo(CFrame.new(highHover)) then
+                                -- Bring all raid mobs (including the Boss) together at groundPos
+                                bringMobs(nil, groundPos, 750)
+                                -- Aim skills down at the ground stack from +32 studs high
+                                useFruitSkills(groundPos, nil, raidTarget.HumanoidRootPart)
+                                -- Brief micro-dip to +7 studs so RE/RegisterHit lands on the ground stack, then back to +32 studs
+                                local _, rHrp = getChar()
+                                if rHrp then
+                                    rHrp.CFrame = CFrame.new(groundPos + Vector3.new(0, 7, 0))
+                                    attackTarget(raidTarget)
+                                    task.wait(0.05)
+                                    rHrp.CFrame = CFrame.new(highHover)
+                                end
                             end
                         elseif #raidIslands > 0 then
                             local nextIsl = raidIslands[1]
@@ -4485,6 +4496,19 @@ task.spawn(function()
                             statusText = (lvl >= 1100 and ("Raid: Buying " .. Config.SelectedRaid .. " Chip") or "Raid: Waiting in Tube for Host (Lv.700+)")
                         end
                         if tweenTo(CFrame.new(lobbyPos)) and chip then
+                            local _, lHrp = getChar()
+                            -- Touch the Raid Tube / Pad so the server registers us inside before clicking Start
+                            if detectedRegion == 2 and r2 and lHrp and firetouchinterest then
+                                for _, tubeName in ipairs({"MainRaid", "Raid1", "Raid2", "Raid3"}) do
+                                    local tube = r2:FindFirstChild(tubeName)
+                                    local col = tube and tube:FindFirstChild("Color")
+                                    if col and col:IsA("BasePart") then
+                                        pcall(function() firetouchinterest(lHrp, col, 0); task.wait(0.05); firetouchinterest(lHrp, col, 1) end)
+                                        break
+                                    end
+                                end
+                            end
+                            task.wait(0.15)
                             -- Trigger Raid Start Button (RaidSummon2.Button.Main or CastleOnTheSea start button)
                             local startBtn = r2 and r2:FindFirstChild("Button") and r2.Button:FindFirstChild("Main")
                             local cd = startBtn and startBtn:FindFirstChildOfClass("ClickDetector")
@@ -4492,7 +4516,11 @@ task.spawn(function()
                                 pcall(fireclickdetector, cd)
                             elseif detectedRegion == 3 and map and map:FindFirstChild("CastleOnTheSea") then
                                 for _, d in ipairs(map.CastleOnTheSea:GetDescendants()) do
-                                    if d:IsA("ClickDetector") and d.Parent and string.find(string.lower(d.Parent.Name), "button", 1, true) then
+                                    if d:IsA("TouchTransmitter") and d.Parent and d.Parent:IsA("BasePart") and lHrp and firetouchinterest then
+                                        if (d.Parent.Position - lobbyPos).Magnitude < 120 then
+                                            pcall(function() firetouchinterest(lHrp, d.Parent, 0); task.wait(0.05); firetouchinterest(lHrp, d.Parent, 1) end)
+                                        end
+                                    elseif d:IsA("ClickDetector") and d.Parent and string.find(string.lower(d.Parent.Name), "button", 1, true) then
                                         if type(fireclickdetector) == "function" then pcall(fireclickdetector, d) end
                                     end
                                 end
