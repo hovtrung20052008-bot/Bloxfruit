@@ -732,7 +732,7 @@ local function attackTarget(mob)
     if justEquipped then task.wait(0.05) end
     ensureHaki()
 
-    if Config.AttackThroughWalls then
+    if Config.AttackThroughWalls or Config.AutoRaid then
         mHrp.Size = Vector3.new(28, 28, 28)
         mHrp.Transparency = 0.7
         mHrp.CanCollide = false
@@ -868,13 +868,17 @@ local function bringMobs(mobName, anchorPos, rangeOverride)
     local safeAnchor = ensureClearHoverPos(anchorPos)
     local maxRange = rangeOverride or (mobName and 2500 or Config.BringRange)
     if sethiddenproperty then pcall(sethiddenproperty, LocalPlayer, "SimulationRadius", math.huge) end
+    local raidOnly = math.abs(safeAnchor.X) > 25000
     for _, e in ipairs(enemies:GetChildren()) do
         if not mobName or e.Name == mobName then
             local eHrp = e:FindFirstChild("HumanoidRootPart")
             local eHum = e:FindFirstChildOfClass("Humanoid")
-            if eHrp and eHum and eHum.Health > 0 and (eHrp.Position - safeAnchor).Magnitude <= maxRange then
+            if eHrp and eHum and eHum.Health > 0 and (not raidOnly or math.abs(eHrp.Position.X) > 25000) and (eHrp.Position - safeAnchor).Magnitude <= maxRange then
                 eHrp.CanCollide = false
                 eHrp.Anchored = false
+                if raidOnly then
+                    eHrp.Size = Vector3.new(28, 28, 28)
+                end
                 local bp = eHrp:FindFirstChild("_BringBP")
                 if not bp then
                     bp = Instance.new("BodyPosition")
@@ -3005,8 +3009,11 @@ table.insert(connections, RunService.RenderStepped:Connect(function(dt)
     end
 end))
 
--- Heartbeat: Smooth Physics-Step Steady Hover (zero camera/screen jitter)
+-- Heartbeat: Smooth Physics-Step Steady Hover (zero camera/screen jitter) + Continuous Raid Mob Pull
 table.insert(connections, RunService.Heartbeat:Connect(function()
+    if Config.AutoRaid and getgenv()._raidPullAnchor then
+        pcall(bringMobs, nil, getgenv()._raidPullAnchor, 3500)
+    end
     if not steadyHoverPos then return end
     local _, hrp = getChar()
     if hrp then
@@ -4383,16 +4390,12 @@ task.spawn(function()
                         if raidTarget and raidTarget:FindFirstChild("HumanoidRootPart") then
                             raidFastTick = true
                             statusText = "Raid Combat (Fast M1): " .. raidTarget.Name
-                            local centerPos = raidTarget.HumanoidRootPart.Position
-                            local bestIslDist = math.huge
-                            for _, ri in ipairs(raidIslands) do
-                                local dIsl = (ri.Part.Position - raidTarget.HumanoidRootPart.Position).Magnitude
-                                if dIsl < bestIslDist and dIsl <= 1200 then
-                                    bestIslDist = dIsl
-                                    centerPos = ri.Part.Position
-                                end
-                            end
-                            local groundPos = getSafeGroundPos(centerPos)
+                            local groundPos = getSafeGroundPos(raidTarget.HumanoidRootPart.Position)
+                            local pullAnchor = ensureClearHoverPos(groundPos + Vector3.new(0, 6, 0))
+                            local normalHover = ensureClearHoverPos(pullAnchor + Vector3.new(0, 22, 0))
+                            local evadeHover = ensureClearHoverPos(pullAnchor + Vector3.new(0, 114, 0))
+                            getgenv()._raidPullAnchor = pullAnchor
+
                             local _, _, rHum = getChar()
                             local mobCasting = false
                             if enemies then
@@ -4400,8 +4403,8 @@ task.spawn(function()
                                     local reHrp = re:FindFirstChild("HumanoidRootPart")
                                     local reHum = re:FindFirstChildOfClass("Humanoid")
                                     local busy = re:FindFirstChild("Busy")
-                                    if reHrp and reHum and reHum.Health > 0 and busy and busy:IsA("BoolValue") and busy.Value == true then
-                                        if (reHrp.Position - groundPos).Magnitude <= 50 then
+                                    if reHrp and reHum and reHum.Health > 0 and math.abs(reHrp.Position.X) > 25000 and busy and busy:IsA("BoolValue") and busy.Value == true then
+                                        if (reHrp.Position - pullAnchor).Magnitude <= 100 or (myHrp and (reHrp.Position - myHrp.Position).Magnitude <= 100) then
                                             mobCasting = true
                                             break
                                         end
@@ -4409,35 +4412,55 @@ task.spawn(function()
                                 end
                             end
                             if mobCasting then
-                                getgenv()._raidEvadeUntil = math.max(getgenv()._raidEvadeUntil or 0, os.clock() + 0.65)
+                                getgenv()._raidEvadeUntil = math.max(getgenv()._raidEvadeUntil or 0, os.clock() + 0.95)
                             end
                             if rHum then
-                                if (getgenv()._lastRaidHP and rHum.Health < getgenv()._lastRaidHP) or (rHum.MaxHealth > 0 and rHum.Health < rHum.MaxHealth * 0.75) then
-                                    getgenv()._raidEvadeUntil = os.clock() + 0.9
+                                if (getgenv()._lastRaidHP and rHum.Health < getgenv()._lastRaidHP) or (rHum.MaxHealth > 0 and rHum.Health < rHum.MaxHealth * 0.85) then
+                                    getgenv()._raidEvadeUntil = math.max(getgenv()._raidEvadeUntil or 0, os.clock() + 1.1)
                                 end
                                 getgenv()._lastRaidHP = rHum.Health
                             end
+
+                            Config.FastAttack = true
+                            Config.AutoHaki = true
+                            Config.AutoKenHaki = true
+                            bringMobs(nil, pullAnchor, 3500)
+
                             local evading = os.clock() < (getgenv()._raidEvadeUntil or 0)
-                            local raidHover = ensureClearHoverPos(groundPos + Vector3.new(0, evading and 80 or 32, 0))
-                            if tweenTo(CFrame.new(raidHover)) then
-                                Config.FastAttack = true
-                                Config.AutoHaki = true
-                                Config.AutoKenHaki = true
-                                bringMobs(nil, groundPos + Vector3.new(0, 21, 0), 3500)
+                            local targetHover = evading and evadeHover or normalHover
+                            local horizDist = myHrp and Vector3.new(normalHover.X - myHrp.Position.X, 0, normalHover.Z - myHrp.Position.Z).Magnitude or 999
+                            if horizDist > 65 then
+                                tweenTo(CFrame.new(normalHover))
+                            else
+                                if activeTween then
+                                    pcall(function() activeTween:Cancel() end)
+                                    activeTween = nil
+                                end
+                                setFlightState(false)
+                                steadyHoverPos = targetHover
+                                if myHrp then
+                                    myHrp.Anchored = true
+                                    myHrp.CFrame = CFrame.new(targetHover)
+                                    myHrp.AssemblyLinearVelocity = Vector3.zero
+                                    myHrp.AssemblyAngularVelocity = Vector3.zero
+                                end
                                 if not evading then
                                     attackTarget(raidTarget)
                                 end
                             end
                         elseif #raidIslands > 0 then
+                            getgenv()._raidPullAnchor = nil
                             raidFastTick = true
                             local nextIsl = raidIslands[1]
                             statusText = string.format("Raid: Moving to Island %d", nextIsl.Index)
                             local islDest = Vector3.new(nextIsl.Part.Position.X, math.max(nextIsl.Part.Position.Y + 60, 95), nextIsl.Part.Position.Z)
                             tweenTo(CFrame.new(islDest))
                         else
+                            getgenv()._raidPullAnchor = nil
                             statusText = "Raid: Waiting for wave..."
                         end
                     else
+                        getgenv()._raidPullAnchor = nil
                         -- Outside Raid: Buy chip (Lv.1100+), bypass 2h cooldown via physical fruit trade, unequip chip, enter Raid Tube/Platform
                         local lvl = getDataVal("Level", 1)
                         local chip = findOwnedToolByName("Microchip")
