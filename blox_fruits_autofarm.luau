@@ -4371,18 +4371,18 @@ task.spawn(function()
                         if raidTarget and raidTarget:FindFirstChild("HumanoidRootPart") then
                             statusText = "Raid Combat (High Air): " .. raidTarget.Name
                             local groundPos = getSafeGroundPos(raidTarget.HumanoidRootPart.Position)
-                            local highHover = ensureClearHoverPos(groundPos + Vector3.new(0, 32, 0))
+                            local highHover = ensureClearHoverPos(groundPos + Vector3.new(0, 55, 0))
                             if tweenTo(CFrame.new(highHover)) then
                                 -- Bring all raid mobs (including the Boss) together at groundPos
                                 bringMobs(nil, groundPos, 750)
-                                -- Aim skills down at the ground stack from +32 studs high
+                                -- Aim skills down at the ground stack from +55 studs high (safe from mob/boss skills)
                                 useFruitSkills(groundPos, nil, raidTarget.HumanoidRootPart)
-                                -- Brief micro-dip to +7 studs so RE/RegisterHit lands on the ground stack, then back to +32 studs
+                                -- Brief micro-dip to +9 studs so RE/RegisterHit lands on the ground stack, then snap back to +55 studs
                                 local _, rHrp = getChar()
                                 if rHrp then
-                                    rHrp.CFrame = CFrame.new(groundPos + Vector3.new(0, 7, 0))
+                                    rHrp.CFrame = CFrame.new(groundPos + Vector3.new(0, 9, 0))
                                     attackTarget(raidTarget)
-                                    task.wait(0.05)
+                                    task.wait(0.02)
                                     rHrp.CFrame = CFrame.new(highHover)
                                 end
                             end
