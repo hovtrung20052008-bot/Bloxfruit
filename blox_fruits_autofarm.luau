@@ -4391,9 +4391,9 @@ task.spawn(function()
                             raidFastTick = true
                             statusText = "Raid Combat (Fast M1): " .. raidTarget.Name
                             local groundPos = getSafeGroundPos(raidTarget.HumanoidRootPart.Position)
-                            local pullAnchor = ensureClearHoverPos(groundPos + Vector3.new(0, 6, 0))
-                            local normalHover = ensureClearHoverPos(pullAnchor + Vector3.new(0, 22, 0))
-                            local evadeHover = ensureClearHoverPos(pullAnchor + Vector3.new(0, 114, 0))
+                            local pullAnchor = groundPos
+                            local normalHover = ensureClearHoverPos(pullAnchor + Vector3.new(0, 11, 0))
+                            local evadeHover = ensureClearHoverPos(pullAnchor + Vector3.new(0, 95, 0))
                             getgenv()._raidPullAnchor = pullAnchor
 
                             local _, _, rHum = getChar()
@@ -4412,11 +4412,11 @@ task.spawn(function()
                                 end
                             end
                             if mobCasting then
-                                getgenv()._raidEvadeUntil = math.max(getgenv()._raidEvadeUntil or 0, os.clock() + 0.95)
+                                getgenv()._raidEvadeUntil = math.max(getgenv()._raidEvadeUntil or 0, os.clock() + 0.85)
                             end
                             if rHum then
-                                if (getgenv()._lastRaidHP and rHum.Health < getgenv()._lastRaidHP) or (rHum.MaxHealth > 0 and rHum.Health < rHum.MaxHealth * 0.85) then
-                                    getgenv()._raidEvadeUntil = math.max(getgenv()._raidEvadeUntil or 0, os.clock() + 1.1)
+                                if getgenv()._lastRaidHP and rHum.Health < (getgenv()._lastRaidHP - 1) then
+                                    getgenv()._raidEvadeUntil = math.max(getgenv()._raidEvadeUntil or 0, os.clock() + 0.95)
                                 end
                                 getgenv()._lastRaidHP = rHum.Health
                             end
@@ -4450,6 +4450,8 @@ task.spawn(function()
                             end
                         elseif #raidIslands > 0 then
                             getgenv()._raidPullAnchor = nil
+                            getgenv()._lastRaidHP = nil
+                            steadyHoverPos = nil
                             raidFastTick = true
                             local nextIsl = raidIslands[1]
                             statusText = string.format("Raid: Moving to Island %d", nextIsl.Index)
@@ -4457,10 +4459,13 @@ task.spawn(function()
                             tweenTo(CFrame.new(islDest))
                         else
                             getgenv()._raidPullAnchor = nil
+                            getgenv()._lastRaidHP = nil
+                            steadyHoverPos = nil
                             statusText = "Raid: Waiting for wave..."
                         end
                     else
                         getgenv()._raidPullAnchor = nil
+                        getgenv()._lastRaidHP = nil
                         -- Outside Raid: Buy chip (Lv.1100+), bypass 2h cooldown via physical fruit trade, unequip chip, enter Raid Tube/Platform
                         local lvl = getDataVal("Level", 1)
                         local chip = findOwnedToolByName("Microchip")
