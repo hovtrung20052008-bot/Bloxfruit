@@ -4392,7 +4392,7 @@ task.spawn(function()
                                 end
                             end
                             local groundPos = getSafeGroundPos(centerPos)
-                            local raidHover = ensureClearHoverPos(groundPos + Vector3.new(0, 35, 0))
+                            local raidHover = ensureClearHoverPos(groundPos + Vector3.new(0, 75, 0))
                             if tweenTo(CFrame.new(raidHover)) then
                                 Config.FastAttack = true
                                 Config.AutoHaki = true
