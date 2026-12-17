@@ -4382,12 +4382,21 @@ task.spawn(function()
                         if raidTarget and raidTarget:FindFirstChild("HumanoidRootPart") then
                             raidFastTick = true
                             statusText = "Raid Combat: " .. raidTarget.Name
-                            local groundPos = getSafeGroundPos(raidTarget.HumanoidRootPart.Position)
-                            local raidHover = ensureClearHoverPos(groundPos + Vector3.new(0, Config.FarmHeight, 0))
+                            local centerPos = raidTarget.HumanoidRootPart.Position
+                            local bestIslDist = math.huge
+                            for _, ri in ipairs(raidIslands) do
+                                local dIsl = (ri.Part.Position - raidTarget.HumanoidRootPart.Position).Magnitude
+                                if dIsl < bestIslDist and dIsl <= 1200 then
+                                    bestIslDist = dIsl
+                                    centerPos = ri.Part.Position
+                                end
+                            end
+                            local groundPos = getSafeGroundPos(centerPos)
+                            local raidHover = ensureClearHoverPos(groundPos + Vector3.new(0, 35, 0))
                             if tweenTo(CFrame.new(raidHover)) then
                                 Config.FastAttack = true
                                 Config.AutoHaki = true
-                                bringMobs(nil, groundPos, 1500)
+                                bringMobs(nil, raidHover - Vector3.new(0, 10, 0), 1500)
                                 attackTarget(raidTarget)
                             end
                         elseif #raidIslands > 0 then
