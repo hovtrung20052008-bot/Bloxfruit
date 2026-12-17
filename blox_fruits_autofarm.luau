@@ -765,8 +765,9 @@ local function attackTarget(mob)
         end
         if #hits > 0 then
             pcall(function()
-                local cap = math.min(#hits, 14)
-                for _ = 1, 2 do
+                local cap = math.min(#hits, Config.AutoRaid and 16 or 14)
+                local burst = Config.AutoRaid and 4 or 2
+                for _ = 1, burst do
                     RegisterAttack:FireServer(0)
                     RegisterHit:FireServer(hits[1][2], hits)
                     for i = 2, cap do
@@ -4417,12 +4418,12 @@ task.spawn(function()
                                 getgenv()._lastRaidHP = rHum.Health
                             end
                             local evading = os.clock() < (getgenv()._raidEvadeUntil or 0)
-                            local raidHover = ensureClearHoverPos(groundPos + Vector3.new(0, evading and 65 or 10, 0))
+                            local raidHover = ensureClearHoverPos(groundPos + Vector3.new(0, evading and 80 or 32, 0))
                             if tweenTo(CFrame.new(raidHover)) then
                                 Config.FastAttack = true
                                 Config.AutoHaki = true
                                 Config.AutoKenHaki = true
-                                bringMobs(nil, groundPos - Vector3.new(0, 1.5, 0), 1500)
+                                bringMobs(nil, groundPos + Vector3.new(0, 21, 0), 3500)
                                 if not evading then
                                     attackTarget(raidTarget)
                                 end
