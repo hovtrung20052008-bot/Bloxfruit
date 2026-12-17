@@ -682,12 +682,14 @@ tweenTo = function(cf)
     setFlightState(true)
 
     if activeTween and activeTween.PlaybackState == Enum.PlaybackState.Playing and lastGoalPos and (lastGoalPos - targetPos).Magnitude < 16 then
-        -- Watchdog: if stuck in flight for >2.5s without moving, pop up over obstacle and reset tween
+        -- Watchdog: if stuck in flight for >2.5s without moving, pop up over obstacle and reset tween (skip sky-pop inside raids)
         if lastFlightCheckPos and (hrp.Position - lastFlightCheckPos).Magnitude < 2.5 then
             if os.clock() - (lastFlightMoveTime or os.clock()) > 2.5 then
                 pcall(function() activeTween:Cancel() end)
                 activeTween = nil
-                hrp.CFrame = hrp.CFrame + Vector3.new(0, 45, 0)
+                if math.abs(targetPos.X) <= 25000 then
+                    hrp.CFrame = hrp.CFrame + Vector3.new(0, 45, 0)
+                end
                 lastFlightCheckPos = hrp.Position
                 lastFlightMoveTime = os.clock()
             end
@@ -698,10 +700,10 @@ tweenTo = function(cf)
         return false
     end
 
-    -- High-altitude cruise between distant islands (prevents terrain clipping & map/anti-cheat rubberband)
+    -- High-altitude cruise between distant islands (disabled inside raid instances so player never flies into the sky)
     local horizDist = Vector3.new(targetPos.X - hrp.Position.X, 0, targetPos.Z - hrp.Position.Z).Magnitude
     local flightTarget = targetPos
-    if horizDist > 120 and targetPos.Y < 3000 and hrp.Position.Y < 3000 then
+    if horizDist > 120 and targetPos.Y < 3000 and hrp.Position.Y < 3000 and math.abs(targetPos.X) <= 25000 then
         local cruiseY = math.max(targetPos.Y + 25, hrp.Position.Y, 95)
         flightTarget = Vector3.new(targetPos.X, cruiseY, targetPos.Z)
     end
@@ -5221,7 +5223,7 @@ task.spawn(function()
                                 getgenv()._lastRaidHP = rHum.Health
                             end
                             local evading = os.clock() < (getgenv()._raidEvadeUntil or 0)
-                            local raidHover = ensureClearHoverPos(groundPos + Vector3.new(0, evading and 65 or 32, 0))
+                            local raidHover = ensureClearHoverPos(groundPos + Vector3.new(0, evading and 38 or 14, 0))
                             local horizDist = myHrp and Vector3.new(raidHover.X - myHrp.Position.X, 0, raidHover.Z - myHrp.Position.Z).Magnitude or 999
                             if horizDist > 40 then
                                 tweenTo(CFrame.new(raidHover))
@@ -5241,7 +5243,7 @@ task.spawn(function()
                                 Config.FastAttack = true
                                 Config.AutoHaki = true
                                 Config.AutoKenHaki = true
-                                bringMobs(nil, groundPos + Vector3.new(0, 21, 0), 3500)
+                                bringMobs(nil, groundPos + Vector3.new(0, 3, 0), 3500)
                                 if not evading then
                                     attackTarget(raidTarget)
                                 end
@@ -5250,7 +5252,7 @@ task.spawn(function()
                             raidFastTick = true
                             local nextIsl = raidIslands[1]
                             statusText = string.format("Raid: Moving to Island %d", nextIsl.Index)
-                            local islDest = Vector3.new(nextIsl.Part.Position.X, math.clamp(nextIsl.Part.Position.Y + 35, 35, 220), nextIsl.Part.Position.Z)
+                            local islDest = Vector3.new(nextIsl.Part.Position.X, math.clamp(nextIsl.Part.Position.Y + 18, 20, 140), nextIsl.Part.Position.Z)
                             tweenTo(CFrame.new(islDest))
                         else
                             statusText = "Raid: Waiting for wave..."
