@@ -88,7 +88,7 @@ local Config = {
     AutoThirdSea      = false,
     LegacyRoutine     = "Bartilo", -- "Bartilo" | "Rip Indra" | "Factory" | "Shanks" | "Cake Prince" | "Auto Law" | "Phoenix"
     RunLegacyRoutine  = false,
-    TweenSpeed        = 250,
+    TweenSpeed        = 200,
     FarmHeight        = 7,
     AutoDodge         = false,
     DodgeRadius       = 18,
@@ -443,7 +443,7 @@ tweenTo = function(cf)
     local targetPos = cf.Position
     local d = (hrp.Position - targetPos).Magnitude
 
-    if os.clock() - lastStreamReq >= 2.0 then
+    if d <= 900 and os.clock() - lastStreamReq >= 2.0 then
         lastStreamReq = os.clock()
         task.spawn(function()
             pcall(function() LocalPlayer:RequestStreamAroundAsync(targetPos) end)
@@ -492,13 +492,19 @@ tweenTo = function(cf)
         return false
     end
 
-    -- Straight smooth noclip flight through objects between maps (PlatformStand + Stepped CanCollide=false)
+    -- High-altitude cruise between distant islands (prevents terrain clipping & map/anti-cheat rubberband)
+    local horizDist = Vector3.new(targetPos.X - hrp.Position.X, 0, targetPos.Z - hrp.Position.Z).Magnitude
     local flightTarget = targetPos
+    if horizDist > 120 and targetPos.Y < 3000 and hrp.Position.Y < 3000 then
+        local cruiseY = math.max(targetPos.Y + 25, hrp.Position.Y, 95)
+        flightTarget = Vector3.new(targetPos.X, cruiseY, targetPos.Z)
+    end
 
     lastFlightCheckPos = hrp.Position
     lastFlightMoveTime = os.clock()
     local fDist = (hrp.Position - flightTarget).Magnitude
-    local dur = math.max(0.05, fDist / Config.TweenSpeed)
+    local effectiveSpeed = (fDist > 250) and math.min(Config.TweenSpeed, 200) or Config.TweenSpeed
+    local dur = math.max(0.05, fDist / effectiveSpeed)
     if activeTween then pcall(function() activeTween:Cancel() end) end
     lastGoalPos = targetPos
     lastTweenPos = flightTarget
@@ -4400,9 +4406,11 @@ task.spawn(function()
                                 end
                             end
                         elseif #raidIslands > 0 then
+                            raidFastTick = true
                             local nextIsl = raidIslands[1]
                             statusText = string.format("Raid: Moving to Island %d", nextIsl.Index)
-                            tweenTo(CFrame.new(nextIsl.Part.Position + Vector3.new(0, 28, 0)))
+                            local islDest = Vector3.new(nextIsl.Part.Position.X, math.max(nextIsl.Part.Position.Y + 60, 95), nextIsl.Part.Position.Z)
+                            tweenTo(CFrame.new(islDest))
                         else
                             statusText = "Raid: Waiting for wave..."
                         end
