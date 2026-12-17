@@ -917,12 +917,14 @@ local BOSS_QUESTS = {
     ["Diamond"]              = {Region = 2, Min = 750,  Quest = "Area1Quest",          Level = 3, NPC = Vector3.new(-427, 73, 1835),    Spawn = Vector3.new(-1736, 198, 13)},
     ["Jeremy"]               = {Region = 2, Min = 850,  Quest = "Area2Quest",          Level = 3, NPC = Vector3.new(635, 73, 917),      Spawn = Vector3.new(2316, 449, 787)},
     ["Fajita"]               = {Region = 2, Min = 925,  Quest = "MarineQuest3",        Level = 3, NPC = Vector3.new(-2440, 73, -3217),  Spawn = Vector3.new(-2085, 73, -3320)},
+    ["Orbitus"]              = {Region = 2, Min = 925,  Quest = "MarineQuest3",        Level = 3, NPC = Vector3.new(-2440, 73, -3217),  Spawn = Vector3.new(-2138, 76, -4326)},
     ["Smoke Admiral"]        = {Region = 2, Min = 1150, Quest = "IceSideQuest",        Level = 3, NPC = Vector3.new(-6061, 15, -4902),  Spawn = Vector3.new(-5430, 15, -5297)},
     ["Awakened Ice Admiral"] = {Region = 2, Min = 1400, Quest = "FrostQuest",          Level = 3, NPC = Vector3.new(5668, 28, -6484),   Spawn = Vector3.new(6473, 297, -6944)},
     ["Tide Keeper"]          = {Region = 2, Min = 1475, Quest = "ForgottenQuest",      Level = 3, NPC = Vector3.new(-3054, 236, -10147),Spawn = Vector3.new(-3795, 123, -11497)},
     -- Sea 3
     ["Stone"]                = {Region = 3, Min = 1550, Quest = "PiratePortQuest",     Level = 3, NPC = Vector3.new(-290, 44, 5580),    Spawn = Vector3.new(-1049, 40, 6791)},
     ["Island Empress"]       = {Region = 3, Min = 1675, Quest = "AmazonQuest2",        Level = 3, NPC = Vector3.new(5446, 602, 751),    Spawn = Vector3.new(5713, 601, 202)},
+    ["Hydra Leader"]         = {Region = 3, Min = 1675, Quest = "AmazonQuest2",        Level = 3, NPC = Vector3.new(5446, 602, 751),    Spawn = Vector3.new(5713, 601, 202)},
     ["Kilo Admiral"]         = {Region = 3, Min = 1750, Quest = "MarineTreeIsland",    Level = 3, NPC = Vector3.new(2180, 29, -6737),   Spawn = Vector3.new(2889, 424, -7233)},
     ["Captain Elephant"]     = {Region = 3, Min = 1875, Quest = "DeepForestIsland",    Level = 3, NPC = Vector3.new(-13232, 332, -7626),Spawn = Vector3.new(-13393, 319, -8423)},
     ["Beautiful Pirate"]     = {Region = 3, Min = 1950, Quest = "DeepForestIsland2",   Level = 3, NPC = Vector3.new(-12682, 332, -7202),Spawn = Vector3.new(5312, 22, -135)},
@@ -977,7 +979,7 @@ local function resolveLiveQuestNpcPos(questName, fallbackPos)
     return fallbackPos
 end
 
-local function findIslandBoss(nearPos)
+local function findIslandBoss(nearPos, lvl)
     local enemies = workspace:FindFirstChild("Enemies")
     if not enemies then return nil end
     local wo = workspace:FindFirstChild("_WorldOrigin")
@@ -991,18 +993,23 @@ local function findIslandBoss(nearPos)
             end
         end
     end
+    local regionFallback = nil
     for _, e in ipairs(enemies:GetChildren()) do
-        local bq = BOSS_QUESTS[e.Name]
+        local bq = findBossQuest(e.Name)
         local isRegionBoss = bq and bq.Region == detectedRegion
         if bossNames[e.Name] or isRegionBoss or string.find(e.Name, "Boss", 1, true) then
             local eHrp = e:FindFirstChild("HumanoidRootPart")
             local eHum = e:FindFirstChildOfClass("Humanoid")
-            if eHrp and eHum and eHum.Health > 0 and (eHrp.Position - nearPos).Magnitude <= 1800 then
-                return e
+            if eHrp and eHum and eHum.Health > 0 then
+                if (eHrp.Position - nearPos).Magnitude <= 1800 then
+                    return e
+                elseif isRegionBoss and (not lvl or lvl >= bq.Min) and not regionFallback then
+                    regionFallback = e
+                end
             end
         end
     end
-    return nil
+    return regionFallback
 end
 
 local function findNearestEnemy(mobName)
@@ -4095,9 +4102,9 @@ task.spawn(function()
                     end
                     local liveSpawn = getLiveSpawnPos(bestQ.Mob, bestQ.Spawn)
 
-                    -- Check if the island boss is spawned first; if enough level, accept Boss Quest before killing it
+                    -- Check if any eligible boss is spawned first; if enough level, accept Boss Quest before killing it, otherwise farm normally
                     if Config.AutoBossFirst then
-                        local boss = findIslandBoss(liveSpawn)
+                        local boss = findIslandBoss(liveSpawn, lvl)
                         if boss and boss:FindFirstChild("HumanoidRootPart") then
                             if Config.AutoQuest then
                                 local bq = findBossQuest(boss.Name)
