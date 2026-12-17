@@ -16,11 +16,54 @@ local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 
 local LocalPlayer = Players.LocalPlayer
+
+-- [NEW v2] Update Resilience: Runtime Remote & Constant Discovery Module
+local GameDetection = {
+    PlaceVersion = game.PlaceVersion,
+    Constants = {
+        CommSelectRaid = "RaidsNpc",
+        CommAwaken = "Awakener",
+        CommLoadFruit = "LoadFruit",
+        CommInventory = "getInventory",
+        CommCousin = "Cousin",
+        CommBuso = "Buso",
+        CommRequestEntrance = "requestEntrance",
+        RaidCoordThreshold = 25000,
+        BusyFlag = "Busy",
+        ChipName = "Microchip",
+    },
+    RemotesFound = {},
+}
+
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
-local CommF_ = Remotes:WaitForChild("CommF_")
-local Net = ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Net")
-local RegisterAttack = Net:FindFirstChild("RE/RegisterAttack")
-local RegisterHit = Net:FindFirstChild("RE/RegisterHit")
+local function resolveGameRemotes()
+    local commF = Remotes:FindFirstChild("CommF_")
+    if not commF then
+        for _, r in ipairs(Remotes:GetChildren()) do
+            if r:IsA("RemoteFunction") and string.find(r.Name, "Comm", 1, true) then
+                commF = r
+                break
+            end
+        end
+    end
+    commF = commF or Remotes:WaitForChild("CommF_")
+    GameDetection.RemotesFound.CommF_ = commF and commF.Name or "MISSING"
+
+    local net = ReplicatedStorage:FindFirstChild("Modules") and ReplicatedStorage.Modules:FindFirstChild("Net")
+    local regAtk = net and net:FindFirstChild("RE/RegisterAttack")
+    local regHit = net and net:FindFirstChild("RE/RegisterHit")
+    if net and (not regAtk or not regHit) then
+        for _, r in ipairs(net:GetChildren()) do
+            if not regAtk and string.find(r.Name, "RegisterAttack", 1, true) then regAtk = r end
+            if not regHit and string.find(r.Name, "RegisterHit", 1, true) then regHit = r end
+        end
+    end
+    GameDetection.RemotesFound.RegisterAttack = regAtk and regAtk.Name or "MISSING"
+    GameDetection.RemotesFound.RegisterHit = regHit and regHit.Name or "MISSING"
+    return commF, net, regAtk, regHit
+end
+
+local CommF_, Net, RegisterAttack, RegisterHit = resolveGameRemotes()
 
 local REPO_RAW = "https://raw.githubusercontent.com/hovtrung20052008-bot/Bloxfruit/refs/heads/main/"
 local GameData
@@ -156,22 +199,123 @@ local Config = {
     AutoRaceV2         = false,
     AutoRaceV3         = false,
     AutoRaceV3Ability  = false,
+
+    -- [NEW v2] Session Recovery, Raid Cycle, Performance, Humanization & Advanced
+    AutoResumeAfterRejoin = true,
+    RejoinDelay           = 4,
+    MaxChipsToBuy         = 5,
+    AutoAwaken            = true,
+    RaidFillerActivity    = "None", -- "None" | "Idle" | "Melee Farm" | "Fragment Farm"
+    GoalType              = "Manual Only", -- "Manual Only" | "N Raids" | "N Fragments" | "Real-World Time (HH:MM)"
+    GoalValue             = 10,
+    GoalTimeHHMM          = "04:00",
+    ShowFPSCounter        = false,
+    HumanizeEnabled       = true,
+    IdleMicroMove         = true,
+    BreakModeEnabled      = false,
+    RaidKeybind           = "F6",
+    ActiveConfigName      = "default",
+    AutoNextSea           = false,
+    AutoExportStats       = false,
+    _AutoResumePending    = false,
 }
 getgenv().BloxHubConfig = Config
 
-local function saveConfig()
+-- [NEW v2] Humanization: Randomized Delay Helper (never same delay twice in a row)
+local _lastRandDelay = -1
+local function rand(minV, maxV)
+    if not Config.HumanizeEnabled then return (minV + maxV) * 0.5 end
+    local v = minV + math.random() * math.max(0.001, maxV - minV)
+    if math.abs(v - _lastRandDelay) < 0.002 then
+        v = minV + math.random() * math.max(0.001, maxV - minV)
+    end
+    _lastRandDelay = v
+    return v
+end
+
+-- [NEW v2] Error Ring Buffer (Last 50 Events) & Cleanup Registry
+local ErrorRingBuffer = {}
+local degradedModules = {}
+local function logError(modName, msg)
+    local entry = {
+        ts = os.date("%H:%M:%S"),
+        module = tostring(modName or "Core"),
+        msg = tostring(msg or "Unknown error"),
+    }
+    table.insert(ErrorRingBuffer, entry)
+    if #ErrorRingBuffer > 50 then
+        table.remove(ErrorRingBuffer, 1)
+    end
+    warn(string.format("[BloxHub][%s][%s] %s", entry.ts, entry.module, entry.msg))
+end
+
+local CleanupRegistry = { conns = {}, fns = {} }
+local function registerConn(c)
+    if c then table.insert(CleanupRegistry.conns, c) end
+    return c
+end
+local function registerCleanup(fn)
+    if type(fn) == "function" then table.insert(CleanupRegistry.fns, fn) end
+end
+
+-- [NEW v2] Remote Traffic Shaping + Outage Retry Wrapper
+local _lastCommFAt = 0
+local function safeInvokeCommF(label, ...)
+    local args = {...}
+    local gap = Config.HumanizeEnabled and rand(0.055, 0.11) or 0.05
+    local since = os.clock() - _lastCommFAt
+    if since < gap then task.wait(gap - since) end
+    _lastCommFAt = os.clock()
+
+    local ok, res
+    for attempt = 1, 3 do
+        ok, res = pcall(function() return CommF_:InvokeServer(table.unpack(args)) end)
+        if ok then
+            degradedModules[label or "CommF_"] = nil
+            return true, res
+        end
+        if attempt == 2 then
+            local waitS = rand(2.0, 5.0)
+            logError(label or "CommF_", "Remote failed twice, retrying in " .. string.format("%.1fs", waitS) .. ": " .. tostring(res))
+            task.wait(waitS)
+        else
+            task.wait(rand(0.15, 0.35))
+        end
+    end
+    degradedModules[label or "CommF_"] = true
+    logError(label or "CommF_", "Module degraded after 3 remote failures: " .. tostring(res))
+    return false, res
+end
+
+-- [UPGRADED v2] Multi-Config Save/Load/Reset Manager
+local CONFIG_DIR = "bloxfruit_hub_configs"
+local function getConfigPath(cfgName)
+    local name = (cfgName and cfgName ~= "") and cfgName or (Config.ActiveConfigName or "default")
+    if name == "default" then return CONFIG_FILE end
+    if type(isfolder) == "function" and type(makefolder) == "function" and not isfolder(CONFIG_DIR) then
+        pcall(makefolder, CONFIG_DIR)
+    end
+    return CONFIG_DIR .. "/" .. name .. ".json"
+end
+
+local DefaultConfigSnapshot = {}
+for k, v in pairs(Config) do DefaultConfigSnapshot[k] = v end
+
+local function saveConfig(cfgName)
     if type(writefile) ~= "function" then return false end
+    local path = getConfigPath(cfgName)
     local ok = pcall(function()
-        writefile(CONFIG_FILE, HttpService:JSONEncode(Config))
+        writefile(path, HttpService:JSONEncode(Config))
     end)
     return ok
 end
 
-local function loadConfig()
+local function loadConfig(cfgName)
     if type(isfile) ~= "function" or type(readfile) ~= "function" then return false end
-    if not isfile(CONFIG_FILE) then return false end
+    local path = getConfigPath(cfgName)
+    if not isfile(path) then return false end
     local ok, decoded = pcall(function()
-        return HttpService:JSONDecode(readfile(CONFIG_FILE))
+        return HttpService:JSONDecode(readfile(path))
     end)
     if ok and type(decoded) == "table" then
         for k, v in pairs(decoded) do
@@ -182,7 +326,14 @@ local function loadConfig()
     return false
 end
 
-loadConfig()
+local function resetConfigToDefaults()
+    for k, v in pairs(DefaultConfigSnapshot) do
+        Config[k] = v
+    end
+    saveConfig(Config.ActiveConfigName)
+end
+
+loadConfig("default")
 
 local detectedRegion = GameData.PlaceToRegion[game.PlaceId]
 if not detectedRegion then
@@ -213,11 +364,66 @@ local puzzleProgress = {}   -- [puzzleName] = lastCompletedStepIdx
 local puzzleCompleted = {}  -- [puzzleName] = true
 local puzzleTouched = {}    -- [Instance] = true
 
+-- [NEW v2] Session Stats, Raid Cycle State Machine & Supervisor
+local SessionStats = {
+    startTime = os.clock(),
+    raidsCompleted = 0,
+    fragmentsGained = 0,
+    startFragments = nil,
+    lastFragments = nil,
+    deaths = 0,
+    failedRaids = 0,
+    consecutiveRaidFails = 0,
+    raidBackoffUntil = 0,
+    chipsBought = 0,
+    mobsKilled = 0,
+    raidWorkedBefore = false,
+    placeVersion = game.PlaceVersion,
+}
+
+local RaidCycle = {
+    state = "IDLE", -- IDLE | PREPARING | TRAVELING | IN_RAID | COLLECTING | COOLDOWN_WAIT
+    enemiesRemaining = 0,
+    currentTarget = "None",
+    cooldownUntil = 0,
+    breakUntil = 0,
+    continuousRaidStart = 0,
+    nextBreakAt = 0,
+    wasInRaid = false,
+    preRaidFrags = nil,
+}
+
+local pushToastNotification = nil
 local function notify(title, msg)
-    pcall(function()
-        game:GetService("StarterGui"):SetCore("SendNotification", {Title = title, Text = msg, Duration = 4})
-    end)
+    if pushToastNotification then
+        pcall(pushToastNotification, title, msg)
+    else
+        pcall(function()
+            game:GetService("StarterGui"):SetCore("SendNotification", {Title = title, Text = msg, Duration = 4})
+        end)
+    end
     print(string.format("[%s] %s", title, msg))
+end
+
+local function exportSessionStatsReport(reason)
+    if type(writefile) ~= "function" then return nil end
+    local up = math.floor(os.clock() - SessionStats.startTime)
+    local fname = string.format("bloxfruit_session_%s.txt", os.date("%Y%m%d_%H%M%S"))
+    local body = table.concat({
+        "=== BLOXFRUIT HUB SESSION REPORT ===",
+        "Timestamp: " .. os.date("%Y-%m-%d %H:%M:%S"),
+        "Reason: " .. tostring(reason or "Manual"),
+        "PlaceId: " .. tostring(game.PlaceId) .. " | PlaceVersion: " .. tostring(SessionStats.placeVersion),
+        string.format("Uptime: %02d:%02d", math.floor(up / 60), up % 60),
+        "Raids Completed: " .. tostring(SessionStats.raidsCompleted),
+        "Fragments Gained: +" .. tostring(SessionStats.fragmentsGained),
+        "Deaths: " .. tostring(SessionStats.deaths),
+        "Failed Raids: " .. tostring(SessionStats.failedRaids),
+        "Chips Bought: " .. tostring(SessionStats.chipsBought),
+        "Mobs Killed: " .. tostring(SessionStats.mobsKilled),
+    }, "\n")
+    local ok = pcall(writefile, fname, body)
+    return ok and fname or nil
 end
 
 --==============================================================================
@@ -861,14 +1067,61 @@ local function getSafeSidePos(centerPos)
     return centerPos + Vector3.new(0, 6, 0)
 end
 
+-- [NEW v2] Event-Driven Mob Registry (DescendantAdded / DescendantRemoving + 5s Safety Sweep)
+local MobRegistry = {}
+local _lastMobSweep = 0
+local function registerEnemyModel(inst)
+    if not inst or not inst:IsA("Model") then return end
+    local enemiesFolder = workspace:FindFirstChild("Enemies")
+    if enemiesFolder and inst.Parent == enemiesFolder then
+        MobRegistry[inst] = true
+    end
+end
+
+local function refreshMobRegistry(force)
+    local now = os.clock()
+    if not force and (now - _lastMobSweep) < 5 then return end
+    _lastMobSweep = now
+    for m in pairs(MobRegistry) do
+        if not m or not m.Parent then MobRegistry[m] = nil end
+    end
+    local enemies = workspace:FindFirstChild("Enemies")
+    if enemies then
+        for _, e in ipairs(enemies:GetChildren()) do
+            if e:IsA("Model") then MobRegistry[e] = true end
+        end
+    end
+end
+
+local function getRegisteredEnemies()
+    refreshMobRegistry(false)
+    local out = {}
+    for m in pairs(MobRegistry) do
+        if m and m.Parent then
+            table.insert(out, m)
+        else
+            MobRegistry[m] = nil
+        end
+    end
+    return out
+end
+
+registerConn(workspace.DescendantAdded:Connect(function(d)
+    if d:IsA("Model") and d.Parent and d.Parent.Name == "Enemies" then
+        MobRegistry[d] = true
+    end
+end))
+registerConn(workspace.DescendantRemoving:Connect(function(d)
+    if MobRegistry[d] then MobRegistry[d] = nil end
+end))
+refreshMobRegistry(true)
+
 local function bringMobs(mobName, anchorPos, rangeOverride)
     if not Config.BringMobs and not rangeOverride then return end
-    local enemies = workspace:FindFirstChild("Enemies")
-    if not enemies then return end
     local safeAnchor = ensureClearHoverPos(anchorPos)
     local maxRange = rangeOverride or (mobName and 2500 or Config.BringRange)
     if sethiddenproperty then pcall(sethiddenproperty, LocalPlayer, "SimulationRadius", math.huge) end
-    for _, e in ipairs(enemies:GetChildren()) do
+    for _, e in ipairs(getRegisteredEnemies()) do
         if not mobName or e.Name == mobName then
             local eHrp = e:FindFirstChild("HumanoidRootPart")
             local eHum = e:FindFirstChildOfClass("Humanoid")
@@ -1048,20 +1301,50 @@ local function serverHop(minPlayers)
 end
 
 local cancelActiveShopGoal
+local _PRESERVED_BOOL_KEYS = {
+    FastAttack = true, BringMobs = true, AutoQuest = true, AutoHaki = true,
+    AntiAFK = true, AutoRejoin = true, SkipFriends = true, AutoKenHaki = true,
+    SkillReachAssist = true, AutoBossFirst = true, HumanizeEnabled = true,
+    IdleMicroMove = true, AutoResumeAfterRejoin = true, AutoAwaken = true,
+    ShowFPSCounter = true, AutoExportStats = true,
+}
 local function stopAll(reason)
     if cancelActiveShopGoal then cancelActiveShopGoal(false) end
     for k, v in pairs(Config) do
-        if type(v) == "boolean" and k ~= "FastAttack" and k ~= "BringMobs" and k ~= "AutoQuest" and k ~= "AutoHaki" and k ~= "AntiAFK" and k ~= "AutoRejoin" and k ~= "SkipFriends" then
+        if type(v) == "boolean" and not _PRESERVED_BOOL_KEYS[k] then
             Config[k] = false
         end
     end
+    RaidCycle.state = "IDLE"
+    RaidCycle.currentTarget = "None"
+    RaidCycle.enemiesRemaining = 0
+    getgenv()._raidPullAnchor = nil
+    steadyHoverPos = nil
     stopTween()
     statusText = reason or "Stopped All"
     for _, r in ipairs(toggleRefreshers) do pcall(r) end
+    if Config.AutoExportStats and (SessionStats.raidsCompleted > 0 or SessionStats.mobsKilled > 0) then
+        local file = exportSessionStatsReport(reason or "Stopped All")
+        if file then notify("Stats Exported", "Saved: " .. file) end
+    end
 end
 
+-- [NEW v2] Executor Capability Auto-Detect
+local ExecutorCompat = {
+    name = (type(identifyexecutor) == "function" and select(1, pcall(identifyexecutor)) and identifyexecutor())
+        or (type(getexecutorname) == "function" and select(1, pcall(getexecutorname)) and getexecutorname())
+        or "Unknown Executor",
+    hasGetgenv = type(getgenv) == "function",
+    hasHookmetamethod = type(hookmetamethod) == "function",
+    hasWritefile = type(writefile) == "function" and type(readfile) == "function",
+    hasFireClick = type(fireclickdetector) == "function",
+    hasFireTouch = type(firetouchinterest) == "function",
+    hasSetHidden = type(sethiddenproperty) == "function",
+    hasClipboard = type(setclipboard) == "function",
+}
+
 --==============================================================================
--- UI LIBRARY (TABS, SEARCH BAR, SLIDERS, TOGGLES, DROPDOWNS)
+-- [UPGRADED v2] PREMIUM HUB UI (ANIMATED, MINIMIZE-TO-ICON, TOASTS, FPS)
 --==============================================================================
 local guiParent = (type(gethui) == "function" and gethui()) or CoreGui
 local oldGui = guiParent:FindFirstChild("BloxFruitOmniHub")
@@ -1070,16 +1353,112 @@ if oldGui then oldGui:Destroy() end
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "BloxFruitOmniHub"
 ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.Parent = guiParent
 
+-- [NEW v2] Stacked Corner Toast Queue
+local ToastHolder = Instance.new("Frame")
+ToastHolder.Size = UDim2.new(0, 290, 0, 320)
+ToastHolder.Position = UDim2.new(1, -304, 1, -334)
+ToastHolder.BackgroundTransparency = 1
+ToastHolder.Parent = ScreenGui
+local toastLayout = Instance.new("UIListLayout", ToastHolder)
+toastLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
+toastLayout.Padding = UDim.new(0, 6)
+
+pushToastNotification = function(title, msg)
+    task.spawn(function()
+        if not ToastHolder or not ToastHolder.Parent then return end
+        local card = Instance.new("Frame")
+        card.Size = UDim2.new(1, 0, 0, 0)
+        card.BackgroundColor3 = Color3.fromRGB(22, 26, 36)
+        card.BackgroundTransparency = 0.06
+        card.BorderSizePixel = 0
+        card.ClipsDescendants = true
+        card.Parent = ToastHolder
+        Instance.new("UICorner", card).CornerRadius = UDim.new(0, 8)
+        local stroke = Instance.new("UIStroke", card)
+        stroke.Color = Color3.fromRGB(64, 130, 245)
+        stroke.Thickness = 1
+
+        local tLbl = Instance.new("TextLabel")
+        tLbl.Size = UDim2.new(1, -16, 0, 18)
+        tLbl.Position = UDim2.new(0, 8, 0, 5)
+        tLbl.BackgroundTransparency = 1
+        tLbl.Font = Enum.Font.GothamBold
+        tLbl.TextSize = 11
+        tLbl.TextColor3 = Color3.fromRGB(125, 195, 255)
+        tLbl.TextXAlignment = Enum.TextXAlignment.Left
+        tLbl.Text = tostring(title or "Notice")
+        tLbl.Parent = card
+
+        local mLbl = Instance.new("TextLabel")
+        mLbl.Size = UDim2.new(1, -16, 0, 28)
+        mLbl.Position = UDim2.new(0, 8, 0, 22)
+        mLbl.BackgroundTransparency = 1
+        mLbl.Font = Enum.Font.Gotham
+        mLbl.TextSize = 11
+        mLbl.TextColor3 = Color3.fromRGB(232, 236, 244)
+        mLbl.TextXAlignment = Enum.TextXAlignment.Left
+        mLbl.TextYAlignment = Enum.TextYAlignment.Top
+        mLbl.TextWrapped = true
+        mLbl.Text = tostring(msg or "")
+        mLbl.Parent = card
+
+        pcall(function()
+            TweenService:Create(card, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.new(1, 0, 0, 54)}):Play()
+        end)
+        task.wait(3.8)
+        if card and card.Parent then
+            pcall(function()
+                local tw = TweenService:Create(card, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {Size = UDim2.new(1, 0, 0, 0)})
+                tw:Play()
+                tw.Completed:Wait()
+            end)
+            pcall(function() card:Destroy() end)
+        end
+    end)
+end
+
+-- [NEW v2] On-Screen FPS Counter Pill
+local FPSPill = Instance.new("TextLabel")
+FPSPill.Size = UDim2.new(0, 96, 0, 26)
+FPSPill.Position = UDim2.new(0, 14, 0, 14)
+FPSPill.BackgroundColor3 = Color3.fromRGB(20, 24, 32)
+FPSPill.Font = Enum.Font.GothamBold
+FPSPill.TextSize = 11
+FPSPill.TextColor3 = Color3.fromRGB(115, 240, 155)
+FPSPill.Text = "FPS: --"
+FPSPill.Visible = Config.ShowFPSCounter
+FPSPill.Parent = ScreenGui
+Instance.new("UICorner", FPSPill).CornerRadius = UDim.new(0, 8)
+Instance.new("UIStroke", FPSPill).Color = Color3.fromRGB(52, 105, 210)
+
+-- [NEW v2] Floating Minimize-to-Icon Toggle Button
+local FloatingIconBtn = Instance.new("TextButton")
+FloatingIconBtn.Size = UDim2.new(0, 44, 0, 44)
+FloatingIconBtn.Position = UDim2.new(0, 14, 0.5, -22)
+FloatingIconBtn.BackgroundColor3 = Color3.fromRGB(36, 86, 195)
+FloatingIconBtn.Font = Enum.Font.GothamBold
+FloatingIconBtn.TextSize = 12
+FloatingIconBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+FloatingIconBtn.Text = "BF\nHUB"
+FloatingIconBtn.Visible = false
+FloatingIconBtn.Active = true
+FloatingIconBtn.Parent = ScreenGui
+Instance.new("UICorner", FloatingIconBtn).CornerRadius = UDim.new(0, 22)
+Instance.new("UIStroke", FloatingIconBtn).Color = Color3.fromRGB(130, 185, 255)
+
 local MainFrame = Instance.new("Frame")
-MainFrame.Size = UDim2.new(0, 700, 0, 480)
-MainFrame.Position = UDim2.new(0.5, -350, 0.5, -240)
+MainFrame.Size = UDim2.new(0, 720, 0, 500)
+MainFrame.Position = UDim2.new(0.5, -360, 0.5, -250)
 MainFrame.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
 MainFrame.BorderSizePixel = 0
 MainFrame.Active = true
+MainFrame.ClipsDescendants = true
 MainFrame.Parent = ScreenGui
 Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 10)
+Instance.new("UIStroke", MainFrame).Color = Color3.fromRGB(46, 54, 74)
 
 local TopBar = Instance.new("Frame")
 TopBar.Size = UDim2.new(1, 0, 0, 40)
@@ -1187,13 +1566,39 @@ ContentHolder.BorderSizePixel = 0
 ContentHolder.Parent = MainFrame
 Instance.new("UICorner", ContentHolder).CornerRadius = UDim.new(0, 8)
 
-local minimized = false
+-- [UPGRADED v2] Smooth Open/Close & Minimize-to-Icon Animation
+local uiVisible = true
+local minimizedToIcon = false
+local function setMainVisible(show)
+    uiVisible = show
+    if show then
+        MainFrame.Visible = true
+        FloatingIconBtn.Visible = false
+        MainFrame.Size = UDim2.new(0, 720, 0, 20)
+        pcall(function()
+            TweenService:Create(MainFrame, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Size = UDim2.new(0, 720, 0, 500)}):Play()
+        end)
+    else
+        pcall(function()
+            local tw = TweenService:Create(MainFrame, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {Size = UDim2.new(0, 720, 0, 20)})
+            tw:Play()
+            tw.Completed:Wait()
+        end)
+        if not uiVisible then
+            MainFrame.Visible = false
+            FloatingIconBtn.Visible = minimizedToIcon
+        end
+    end
+end
+
 MinBtn.MouseButton1Click:Connect(function()
-    minimized = not minimized
-    TabSidebar.Visible = not minimized
-    ContentHolder.Visible = not minimized
-    MainFrame.Size = minimized and UDim2.new(0, 700, 0, 40) or UDim2.new(0, 700, 0, 480)
-    MinBtn.Text = minimized and "+" or "-"
+    minimizedToIcon = true
+    setMainVisible(false)
+end)
+
+FloatingIconBtn.MouseButton1Click:Connect(function()
+    minimizedToIcon = false
+    setMainVisible(true)
 end)
 
 local tabs, tabButtons, searchableItems = {}, {}, {}
@@ -1298,9 +1703,25 @@ local function addToggle(parent, text, key, cb)
         Config[key] = not Config[key]
         refresh()
         if not Config[key] then stopTween() end
+        saveConfig()
         if cb then cb(Config[key]) end
     end)
     return row
+end
+
+-- [NEW v2] Legend-Style Tooltip Helper (for Anti-Ban & Safety explanations)
+local function addLegend(parent, text)
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, 0, 0, 24)
+    lbl.BackgroundTransparency = 1
+    lbl.Font = Enum.Font.Gotham
+    lbl.TextSize = 10
+    lbl.TextColor3 = Color3.fromRGB(150, 165, 190)
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.TextWrapped = true
+    lbl.Text = "   -> " .. text
+    lbl.Parent = parent
+    return lbl
 end
 
 local function addDropdown(parent, label, options, key, cb)
@@ -1401,20 +1822,41 @@ local function addButton(parent, text, cb)
 end
 
 --==============================================================================
--- CREATE TABS (5 CATEGORIES + CONFIG)
+-- [UPGRADED v2] CREATE HUB TABS (6 CORE + EXISTING FEATURE TABS)
 --==============================================================================
-local tabMain      = createTab("Main / Farming")
-local tabEventMain = createTab("Event Main")
-local tabRaced     = createTab("Raced")
-local tabStatsShop = createTab("Stats & Shop")
-local tabSeaRaid   = createTab("Sea Events / Raids")
-local tabPvP       = createTab("PvP / Killing")
-local tabEcon      = createTab("Economy / Items")
-local tabPlayer    = createTab("Player / Utility")
+local tabMain         = createTab("Main")
+local tabCombatSafety = createTab("Combat Safety")
+local tabAutomation   = createTab("Automation")
+local tabStats        = createTab("Stats")
+local tabSettings     = createTab("Settings")
+local tabDebug        = createTab("Debug")
+local tabEventMain    = createTab("Event Main")
+local tabRaced        = createTab("Raced")
+local tabStatsShop    = createTab("Stats & Shop")
+local tabSeaRaid      = createTab("Sea Events / Raids")
+local tabPvP          = createTab("PvP / Killing")
+local tabEcon         = createTab("Economy / Items")
+local tabPlayer       = createTab("Player / Utility")
 
 tabMain.Visible = true
-tabButtons["Main / Farming"].BackgroundColor3 = Color3.fromRGB(52, 105, 210)
-tabButtons["Main / Farming"].TextColor3 = Color3.fromRGB(255, 255, 255)
+tabButtons["Main"].BackgroundColor3 = Color3.fromRGB(52, 105, 210)
+tabButtons["Main"].TextColor3 = Color3.fromRGB(255, 255, 255)
+
+-- [NEW v2] Status Dashboard at Top of Main Tab
+addSection(tabMain, "Live Status Dashboard")
+local dashboardLbl = Instance.new("TextLabel")
+dashboardLbl.Size = UDim2.new(1, 0, 0, 52)
+dashboardLbl.BackgroundColor3 = Color3.fromRGB(24, 28, 38)
+dashboardLbl.Font = Enum.Font.Code
+dashboardLbl.TextSize = 11
+dashboardLbl.TextColor3 = Color3.fromRGB(165, 225, 255)
+dashboardLbl.TextXAlignment = Enum.TextXAlignment.Left
+dashboardLbl.TextYAlignment = Enum.TextYAlignment.Center
+dashboardLbl.TextWrapped = true
+dashboardLbl.Text = "  Phase: IDLE | Enemies: 0 | Target: None\n  Session: 00:00:00 | Raids: 0 | Frags: +0"
+dashboardLbl.Parent = tabMain
+Instance.new("UICorner", dashboardLbl).CornerRadius = UDim.new(0, 6)
+Instance.new("UIStroke", dashboardLbl).Color = Color3.fromRGB(48, 86, 165)
 
 -- 1. MAIN / FARMING
 addSection(tabMain, "Farming & Weapon Selection")
@@ -2924,11 +3366,261 @@ addButton(tabPlayer, "Load Config (" .. CONFIG_FILE .. ")", function()
 end)
 
 --==============================================================================
+-- [NEW v2] CORE HUB TABS: COMBAT SAFETY, AUTOMATION, STATS, SETTINGS, DEBUG
+--==============================================================================
+-- A) COMBAT SAFETY TAB
+addSection(tabCombatSafety, "Combat Protection & Dodge")
+addToggle(tabCombatSafety, "Auto Dodge Boss/Mob Skills", "AutoDodge")
+addLegend(tabCombatSafety, "Evades upward when nearby enemy casts a skill or deals sudden damage.")
+addSlider(tabCombatSafety, "Dodge Radius (Studs)", 10, 40, "DodgeRadius")
+addToggle(tabCombatSafety, "Auto Haki (Buso)", "AutoHaki")
+addToggle(tabCombatSafety, "Auto Ken / Observation Haki", "AutoKenHaki")
+addToggle(tabCombatSafety, "Attack Through Walls (Super Hitbox)", "AttackThroughWalls")
+addToggle(tabCombatSafety, "Kill Aura (Auto Hit All in Range)", "KillAura")
+addSlider(tabCombatSafety, "Kill Aura Range", 25, 150, "KillAuraRange")
+
+addSection(tabCombatSafety, "Human-Like Behavior Layer (Anti-Ban)")
+addToggle(tabCombatSafety, "Humanize Delays & Traffic Shaping", "HumanizeEnabled")
+addLegend(tabCombatSafety, "Randomizes all wait/sleep intervals and spaces CommF_ calls by 55-110ms to avoid robotic burst signatures.")
+addToggle(tabCombatSafety, "Idle Micro-Movements & Camera Look", "IdleMicroMove")
+addLegend(tabCombatSafety, "Adds subtle CFrame nudges and small camera rotations during cooldowns so your character never looks frozen.")
+addToggle(tabCombatSafety, "Session Pacing (Break Mode: 3-8m every 45-90m)", "BreakModeEnabled")
+addLegend(tabCombatSafety, "Soft-pauses Auto Raid for 3-8 min after 45-90 min of continuous raiding (OFF by default for max frags/hr).")
+
+-- B) AUTOMATION TAB
+addSection(tabAutomation, "Auto Raid Cycle Manager")
+addDropdown(tabAutomation, "Raid Chip Theme", GameData.Raids.Chips, "SelectedRaid")
+addToggle(tabAutomation, "Auto Raid (Full End-to-End Cycle)", "AutoRaid", function(v)
+    if not v then
+        RaidCycle.state = "IDLE"
+        getgenv()._raidPullAnchor = nil
+        steadyHoverPos = nil
+    end
+end)
+addSlider(tabAutomation, "Max Chips to Auto-Buy per Session", 1, 50, "MaxChipsToBuy")
+addToggle(tabAutomation, "Auto Awaken After Raid Clear", "AutoAwaken")
+addDropdown(tabAutomation, "Cooldown Filler Activity", {"None", "Idle", "Melee Farm", "Fragment Farm"}, "RaidFillerActivity")
+
+addSection(tabAutomation, "Session Goal Stop Conditions")
+addDropdown(tabAutomation, "Goal Condition", {"Manual Only", "N Raids", "N Fragments", "Real-World Time (HH:MM)"}, "GoalType")
+addSlider(tabAutomation, "Goal Count (Raids / Frags)", 1, 500, "GoalValue")
+do
+    local gRow = Instance.new("Frame")
+    gRow.Size = UDim2.new(1, 0, 0, 30)
+    gRow.BackgroundColor3 = Color3.fromRGB(30, 34, 44)
+    gRow.Parent = tabAutomation
+    Instance.new("UICorner", gRow).CornerRadius = UDim.new(0, 6)
+    local gLbl = Instance.new("TextLabel")
+    gLbl.Size = UDim2.new(0.55, 0, 1, 0)
+    gLbl.Position = UDim2.new(0, 10, 0, 0)
+    gLbl.BackgroundTransparency = 1
+    gLbl.Font = Enum.Font.Gotham
+    gLbl.TextSize = 11
+    gLbl.TextColor3 = Color3.fromRGB(230, 234, 242)
+    gLbl.TextXAlignment = Enum.TextXAlignment.Left
+    gLbl.Text = "Stop Time (24h HH:MM):"
+    gLbl.Parent = gRow
+    local gBox = Instance.new("TextBox")
+    gBox.Size = UDim2.new(0.4, -10, 0, 22)
+    gBox.Position = UDim2.new(0.58, 0, 0.5, -11)
+    gBox.BackgroundColor3 = Color3.fromRGB(40, 46, 60)
+    gBox.Font = Enum.Font.Code
+    gBox.TextSize = 11
+    gBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+    gBox.Text = tostring(Config.GoalTimeHHMM or "04:00")
+    gBox.ClearTextOnFocus = false
+    gBox.Parent = gRow
+    Instance.new("UICorner", gBox).CornerRadius = UDim.new(0, 4)
+    gBox.FocusLost:Connect(function()
+        Config.GoalTimeHHMM = gBox.Text
+        saveConfig()
+    end)
+end
+
+addSection(tabAutomation, "Optional Advanced Modes (Default OFF)")
+addToggle(tabAutomation, "Auto Next-Sea Progression (Potentially Flaky)", "AutoNextSea")
+addLegend(tabAutomation, "Experimental: auto-starts Sea 2 (Lv.700+) or Sea 3 (Lv.1500+) unlock quests during long farm sessions.")
+
+-- C) STATS TAB
+addSection(tabStats, "Fragment & Progress Tracker")
+local statsSummaryLbl = Instance.new("TextLabel")
+statsSummaryLbl.Size = UDim2.new(1, 0, 0, 88)
+statsSummaryLbl.BackgroundColor3 = Color3.fromRGB(24, 28, 38)
+statsSummaryLbl.Font = Enum.Font.Code
+statsSummaryLbl.TextSize = 11
+statsSummaryLbl.TextColor3 = Color3.fromRGB(185, 240, 200)
+statsSummaryLbl.TextXAlignment = Enum.TextXAlignment.Left
+statsSummaryLbl.TextYAlignment = Enum.TextYAlignment.Top
+statsSummaryLbl.TextWrapped = true
+statsSummaryLbl.Text = "  Raids: 0 | Frags: +0 | Deaths: 0 | Uptime: 00:00"
+statsSummaryLbl.Parent = tabStats
+Instance.new("UICorner", statsSummaryLbl).CornerRadius = UDim.new(0, 6)
+
+addToggle(tabStats, "Auto Export Session Report (.txt on Stop/Goal)", "AutoExportStats")
+addButton(tabStats, "Export Session Report Now (.txt)", function()
+    local fname = exportSessionStatsReport("Manual Export")
+    notify("Stats Export", fname and ("Saved " .. fname) or "writefile not supported.")
+end)
+
+-- D) SETTINGS TAB
+addSection(tabSettings, "Keybinds & Display")
+addDropdown(tabSettings, "Toggle UI Keybind", {"RightShift", "RightControl", "Insert", "End"}, "HideUIKey")
+addDropdown(tabSettings, "Toggle Auto Raid Keybind", {"F6", "F7", "F8", "G", "H"}, "RaidKeybind")
+addToggle(tabSettings, "On-Screen FPS Counter (Auto-Degrade < 40 FPS)", "ShowFPSCounter", function(v)
+    FPSPill.Visible = v
+end)
+addToggle(tabSettings, "Auto Rejoin on Kick / Disconnect", "AutoRejoin")
+addToggle(tabSettings, "Auto Resume After Rejoin", "AutoResumeAfterRejoin")
+addSlider(tabSettings, "Rejoin Delay (Seconds)", 2, 15, "RejoinDelay")
+
+addSection(tabSettings, "Multi-Config Manager (JSON)")
+do
+    local cfgBox = Instance.new("TextBox")
+    cfgBox.Size = UDim2.new(1, 0, 0, 28)
+    cfgBox.BackgroundColor3 = Color3.fromRGB(32, 36, 48)
+    cfgBox.Font = Enum.Font.Gotham
+    cfgBox.TextSize = 11
+    cfgBox.TextColor3 = Color3.fromRGB(240, 244, 252)
+    cfgBox.PlaceholderText = "Config name (e.g. default, OvernightFarming, MatchSniping)"
+    cfgBox.Text = tostring(Config.ActiveConfigName or "default")
+    cfgBox.ClearTextOnFocus = false
+    cfgBox.Parent = tabSettings
+    Instance.new("UICorner", cfgBox).CornerRadius = UDim.new(0, 6)
+    cfgBox.FocusLost:Connect(function()
+        if cfgBox.Text ~= "" then Config.ActiveConfigName = cfgBox.Text end
+    end)
+
+    addButton(tabSettings, "Save Named Config", function()
+        local name = (cfgBox.Text ~= "" and cfgBox.Text) or "default"
+        Config.ActiveConfigName = name
+        notify("Config", saveConfig(name) and ("Saved: " .. name) or "writefile unsupported.")
+    end)
+    addButton(tabSettings, "Load Named Config", function()
+        local name = (cfgBox.Text ~= "" and cfgBox.Text) or "default"
+        if loadConfig(name) then
+            Config.ActiveConfigName = name
+            for _, r in ipairs(toggleRefreshers) do pcall(r) end
+            notify("Config", "Loaded: " .. name)
+        else
+            notify("Config", "Config not found: " .. name)
+        end
+    end)
+    addButton(tabSettings, "Reset All Settings to Defaults", function()
+        resetConfigToDefaults()
+        for _, r in ipairs(toggleRefreshers) do pcall(r) end
+        notify("Config", "Reset to built-in defaults.")
+    end)
+end
+
+addSection(tabSettings, "Executor Compatibility & Community")
+local execLbl = Instance.new("TextLabel")
+execLbl.Size = UDim2.new(1, 0, 0, 48)
+execLbl.BackgroundColor3 = Color3.fromRGB(24, 28, 38)
+execLbl.Font = Enum.Font.Code
+execLbl.TextSize = 10
+execLbl.TextColor3 = Color3.fromRGB(200, 215, 240)
+execLbl.TextXAlignment = Enum.TextXAlignment.Left
+execLbl.TextWrapped = true
+execLbl.Text = string.format(
+    "  Executor: %s | getgenv: %s | hook: %s\n  files: %s | fireclick: %s | firetouch: %s",
+    tostring(ExecutorCompat.name), tostring(ExecutorCompat.hasGetgenv), tostring(ExecutorCompat.hasHookmetamethod),
+    tostring(ExecutorCompat.hasWritefile), tostring(ExecutorCompat.hasFireClick), tostring(ExecutorCompat.hasFireTouch)
+)
+execLbl.Parent = tabSettings
+Instance.new("UICorner", execLbl).CornerRadius = UDim.new(0, 6)
+
+addButton(tabSettings, "Join Discord (Invite Code: 323287368316425702)", function()
+    local inv = "323287368316425702"
+    local req = request or http_request or (syn and syn.request)
+    if type(req) == "function" then
+        pcall(req, {
+            Url = "http://127.0.0.1:6463/rpc?v=1",
+            Method = "POST",
+            Headers = {["Content-Type"] = "application/json", ["Origin"] = "https://discord.com"},
+            Body = HttpService:JSONEncode({cmd = "INVITE_BROWSER", args = {code = inv}, nonce = HttpService:GenerateGUID(false)}),
+        })
+    end
+    if type(setclipboard) == "function" then pcall(setclipboard, "https://discord.gg/" .. inv) end
+    notify("Discord", "Invite copied / requested: " .. inv)
+end)
+
+-- E) DEBUG TAB
+addSection(tabDebug, "Self-Check Diagnostics & Error Ring Buffer (Last 50)")
+local diagBox = Instance.new("TextBox")
+diagBox.Size = UDim2.new(1, 0, 0, 140)
+diagBox.BackgroundColor3 = Color3.fromRGB(20, 23, 30)
+diagBox.Font = Enum.Font.Code
+diagBox.TextSize = 10
+diagBox.TextColor3 = Color3.fromRGB(205, 225, 245)
+diagBox.TextXAlignment = Enum.TextXAlignment.Left
+diagBox.TextYAlignment = Enum.TextYAlignment.Top
+diagBox.TextWrapped = true
+diagBox.MultiLine = true
+diagBox.ClearTextOnFocus = false
+diagBox.TextEditable = false
+diagBox.Text = "Click 'Diagnose' or 'Refresh Error Log' below."
+diagBox.Parent = tabDebug
+Instance.new("UICorner", diagBox).CornerRadius = UDim.new(0, 6)
+
+addButton(tabDebug, "Diagnose (Full Self-Check Report)", function()
+    local mobList = getRegisteredEnemies()
+    local errLines = {}
+    local startIdx = math.max(1, #ErrorRingBuffer - 9)
+    for i = startIdx, #ErrorRingBuffer do
+        local e = ErrorRingBuffer[i]
+        table.insert(errLines, string.format("[%s][%s] %s", e.ts, e.module, e.msg))
+    end
+    local report = table.concat({
+        "=== BLOXFRUIT HUB DIAGNOSE ===",
+        "PlaceId: " .. tostring(game.PlaceId) .. " | PlaceVersion: " .. tostring(game.PlaceVersion),
+        "Executor: " .. tostring(ExecutorCompat.name),
+        string.format("APIs: getgenv=%s hook=%s fs=%s click=%s touch=%s",
+            tostring(ExecutorCompat.hasGetgenv), tostring(ExecutorCompat.hasHookmetamethod),
+            tostring(ExecutorCompat.hasWritefile), tostring(ExecutorCompat.hasFireClick), tostring(ExecutorCompat.hasFireTouch)),
+        string.format("Remotes: CommF_=%s | RegAtk=%s | RegHit=%s",
+            tostring(GameDetection.RemotesFound.CommF_), tostring(GameDetection.RemotesFound.RegisterAttack), tostring(GameDetection.RemotesFound.RegisterHit)),
+        "Mob Scan Working: " .. (workspace:FindFirstChild("Enemies") and ("YES (" .. #mobList .. " tracked)") or "NO"),
+        "Raid State: " .. tostring(RaidCycle.state) .. " | Consecutive Fails: " .. tostring(SessionStats.consecutiveRaidFails),
+        "Last 10 Errors:",
+        (#errLines > 0 and table.concat(errLines, "\n") or "  (None)"),
+    }, "\n")
+    diagBox.Text = report
+    if type(setclipboard) == "function" then pcall(setclipboard, report) end
+    notify("Diagnose", "Self-check report generated" .. (ExecutorCompat.hasClipboard and " & copied!" or "."))
+end)
+
+addButton(tabDebug, "Refresh Error Ring Buffer (Last 50)", function()
+    local lines = {}
+    for i = #ErrorRingBuffer, 1, -1 do
+        local e = ErrorRingBuffer[i]
+        table.insert(lines, string.format("[%s][%s] %s", e.ts, e.module, e.msg))
+    end
+    diagBox.Text = (#lines > 0) and table.concat(lines, "\n") or "Error ring buffer is empty."
+end)
+addToggle(tabDebug, "Remote Spy (Console Log)", "RemoteSpy")
+
+--==============================================================================
 -- BACKGROUND LOOPS
 --==============================================================================
-table.insert(connections, UserInputService.InputBegan:Connect(function(inp, gpe)
-    if not gpe and inp.KeyCode == Enum.KeyCode[Config.HideUIKey] then
-        MainFrame.Visible = not MainFrame.Visible
+registerConn(UserInputService.InputBegan:Connect(function(inp, gpe)
+    if gpe then return end
+    local uiKey = Enum.KeyCode[Config.HideUIKey]
+    if uiKey and inp.KeyCode == uiKey then
+        minimizedToIcon = false
+        setMainVisible(not uiVisible)
+    end
+    local raidKey = Enum.KeyCode[Config.RaidKeybind]
+    if raidKey and inp.KeyCode == raidKey then
+        Config.AutoRaid = not Config.AutoRaid
+        if not Config.AutoRaid then
+            RaidCycle.state = "IDLE"
+            getgenv()._raidPullAnchor = nil
+            steadyHoverPos = nil
+            stopTween()
+        end
+        saveConfig()
+        for _, r in ipairs(toggleRefreshers) do pcall(r) end
+        notify("Auto Raid Keybind", Config.AutoRaid and "Auto Raid ENABLED" or "Auto Raid DISABLED")
     end
 end))
 
@@ -2945,20 +3637,36 @@ table.insert(connections, LocalPlayer.Idled:Connect(function()
     end
 end))
 
+local function triggerAutoRejoin(reason)
+    if not Config.AutoRejoin then return end
+    Config._AutoResumePending = Config.AutoResumeAfterRejoin
+    saveConfig()
+    logError("Rejoin", "Triggering rejoin: " .. tostring(reason))
+    notify("Auto Rejoin", "Disconnected (" .. tostring(reason) .. "). Rejoining in " .. tostring(Config.RejoinDelay) .. "s...")
+    local qot = queue_on_teleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
+    if type(qot) == "function" then
+        pcall(qot, 'loadstring(game:HttpGet("https://raw.githubusercontent.com/hovtrung20052008-bot/Bloxfruit/refs/heads/main/blox_fruits_autofarm.luau"))()')
+    end
+    task.wait(math.max(1, tonumber(Config.RejoinDelay) or 4))
+    pcall(function() TeleportService:Teleport(game.PlaceId, LocalPlayer) end)
+end
+
 pcall(function()
     local pg = CoreGui:WaitForChild("RobloxPromptGui", 5)
     local ov = pg and pg:WaitForChild("promptOverlay", 5)
     if ov then
-        table.insert(connections, ov.ChildAdded:Connect(function(c)
+        registerConn(ov.ChildAdded:Connect(function(c)
             if Config.AutoRejoin and c and c.Name == "ErrorPrompt" then
-                task.wait(3)
-                if alive and Config.AutoRejoin and c.Parent then
-                    pcall(function() TeleportService:Teleport(2753915549, LocalPlayer) end)
-                end
+                triggerAutoRejoin("ErrorPrompt")
             end
         end))
     end
 end)
+registerConn(GuiService.ErrorMessageChanged:Connect(function(msg)
+    if Config.AutoRejoin and msg and msg ~= "" then
+        triggerAutoRejoin(msg)
+    end
+end))
 
 local function getStatLevel(statName)
     local d = LocalPlayer:FindFirstChild("Data")
@@ -2968,13 +3676,49 @@ local function getStatLevel(statName)
     return (lvl and typeof(lvl.Value) == "number") and lvl.Value or 1
 end
 
--- RenderStepped: Status, Aimbot, Fly, TPWalk, WalkSpeed
+-- RenderStepped: Status, Dashboard, FPS Counter & Auto-Degrade, Aimbot, Fly, TPWalk, WalkSpeed
 local lastUIUpdate = 0
-table.insert(connections, RunService.RenderStepped:Connect(function(dt)
+local lowFPSStart = nil
+local perfDegradeMode = false
+registerConn(RunService.RenderStepped:Connect(function(dt)
     StatusLbl.Text = "Status: " .. statusText
     local _, hrp, hum = getChar()
     if os.clock() - lastUIUpdate >= 0.25 then
         lastUIUpdate = os.clock()
+        local realFps = (workspace.GetRealFPS and select(1, pcall(function() return workspace:GetRealFPS() end)) and workspace:GetRealFPS())
+            or (dt > 0 and (1 / dt) or 60)
+        if Config.ShowFPSCounter then
+            FPSPill.Visible = true
+            FPSPill.Text = string.format("FPS: %d%s", math.floor(realFps), perfDegradeMode and " [PERF]" or "")
+            FPSPill.TextColor3 = (realFps < 40) and Color3.fromRGB(255, 110, 110) or Color3.fromRGB(115, 240, 155)
+        end
+        if realFps < 40 then
+            lowFPSStart = lowFPSStart or os.clock()
+            if not perfDegradeMode and (os.clock() - lowFPSStart) >= 10 then
+                perfDegradeMode = true
+                notify("Performance", "Performance mode enabled (FPS < 40 for 10s)")
+            end
+        else
+            lowFPSStart = nil
+        end
+
+        local up = math.floor(os.clock() - SessionStats.startTime)
+        local upHH = math.floor(up / 3600)
+        local upMM = math.floor((up % 3600) / 60)
+        local upSS = up % 60
+        dashboardLbl.Text = string.format(
+            "  Phase: %s | Enemies: %d | Target: %s\n  Session: %02d:%02d:%02d | Raids: %d | Frags: +%d",
+            tostring(RaidCycle.state), tonumber(RaidCycle.enemiesRemaining) or 0, tostring(RaidCycle.currentTarget),
+            upHH, upMM, upSS, SessionStats.raidsCompleted, SessionStats.fragmentsGained
+        )
+        statsSummaryLbl.Text = string.format(
+            "  Raids: %d | Frags: +%d | Deaths: %d | Uptime: %02d:%02d\n  Failed Raids: %d | Chips Bought: %d | Mobs Killed: %d\n  PlaceVersion: %s | PerfMode: %s",
+            SessionStats.raidsCompleted, SessionStats.fragmentsGained, SessionStats.deaths,
+            math.floor(up / 60), up % 60,
+            SessionStats.failedRaids, SessionStats.chipsBought, SessionStats.mobsKilled,
+            tostring(SessionStats.placeVersion), tostring(perfDegradeMode)
+        )
+
         local hpStr = hum and string.format("%d/%d", math.floor(hum.Health), math.floor(hum.MaxHealth)) or "Dead"
         charStatusLbl.Text = string.format(
             "  Lv.%d | HP: %s | Beli: %d | Frags: %d | Pts: %d\n  Melee: %d | Def: %d | Sword: %d | Gun: %d | Fruit: %d",
@@ -3005,8 +3749,13 @@ table.insert(connections, RunService.RenderStepped:Connect(function(dt)
     end
 end))
 
--- Heartbeat: Smooth Physics-Step Steady Hover (zero camera/screen jitter)
-table.insert(connections, RunService.Heartbeat:Connect(function()
+-- [UPGRADED v2] Throttled Heartbeat (~18Hz, or ~8Hz in perfDegradeMode) for CFrame Hover
+local _hbAccum = 0
+registerConn(RunService.Heartbeat:Connect(function(dt)
+    _hbAccum = _hbAccum + dt
+    local interval = perfDegradeMode and 0.12 or 0.055
+    if _hbAccum < interval then return end
+    _hbAccum = 0
     if not steadyHoverPos then return end
     local _, hrp = getChar()
     if hrp then
@@ -3017,6 +3766,28 @@ table.insert(connections, RunService.Heartbeat:Connect(function()
         hrp.AssemblyAngularVelocity = Vector3.zero
     end
 end))
+
+-- [NEW v2] Event-Driven Dodge Hook (Humanoid.StateChanged + AnimationPlayed)
+local function hookDodgeEvents(char)
+    if not char then return end
+    local hum = char:WaitForChild("Humanoid", 5)
+    if not hum then return end
+    registerConn(hum.StateChanged:Connect(function(_, newState)
+        if Config.AutoDodge and (newState == Enum.HumanoidStateType.FallingDown or newState == Enum.HumanoidStateType.Ragdoll) then
+            dodgeEvadeUntil = math.max(dodgeEvadeUntil, os.clock() + rand(0.6, 0.9))
+        end
+    end))
+    registerConn(hum.Died:Connect(function()
+        SessionStats.deaths = SessionStats.deaths + 1
+        if Config.AutoRaid and RaidCycle.state == "IN_RAID" then
+            SessionStats.failedRaids = SessionStats.failedRaids + 1
+            SessionStats.consecutiveRaidFails = SessionStats.consecutiveRaidFails + 1
+            notify("Raid Failed", "Died mid-raid (" .. SessionStats.consecutiveRaidFails .. "x consecutive)")
+        end
+    end))
+end
+if LocalPlayer.Character then task.spawn(hookDodgeEvents, LocalPlayer.Character) end
+registerConn(LocalPlayer.CharacterAdded:Connect(function(c) task.spawn(hookDodgeEvents, c) end))
 
 -- Stepped: Continuous Noclip during NoclipEnabled, Transit Flight (isFlying), or Anchored Hover (+ CanTouch off during combat hover)
 table.insert(connections, RunService.Stepped:Connect(function()
@@ -4326,7 +5097,25 @@ task.spawn(function()
                 end
             end
             if Config.AutoRaid then
-                if detectedRegion == 1 then
+                -- [NEW v2] Break Mode & Escalating Backoff Check
+                if Config.BreakModeEnabled then
+                    if RaidCycle.continuousRaidStart == 0 then
+                        RaidCycle.continuousRaidStart = os.clock()
+                        RaidCycle.nextBreakAt = os.clock() + rand(45 * 60, 90 * 60)
+                    elseif os.clock() >= RaidCycle.nextBreakAt and os.clock() >= RaidCycle.breakUntil then
+                        RaidCycle.breakUntil = os.clock() + rand(3 * 60, 8 * 60)
+                        RaidCycle.nextBreakAt = RaidCycle.breakUntil + rand(45 * 60, 90 * 60)
+                        notify("Break Mode", "Taking a human-like 3-8 min break...")
+                    end
+                end
+                if os.clock() < RaidCycle.breakUntil then
+                    RaidCycle.state = "COOLDOWN_WAIT"
+                    statusText = string.format("Break Mode: %ds left", math.ceil(RaidCycle.breakUntil - os.clock()))
+                elseif os.clock() < SessionStats.raidBackoffUntil then
+                    RaidCycle.state = "COOLDOWN_WAIT"
+                    statusText = string.format("Raid Backoff: %ds (3x Fail Recovery)", math.ceil(SessionStats.raidBackoffUntil - os.clock()))
+                elseif detectedRegion == 1 then
+                    RaidCycle.state = "IDLE"
                     statusText = "Raids: Only in Sea 2 & Sea 3 (Lv.700+)"
                 else
                     local pg = LocalPlayer:FindFirstChild("PlayerGui")
@@ -4351,7 +5140,7 @@ task.spawn(function()
                     local inRaid = false
                     if timerActive then
                         inRaid = true
-                    elseif myHrp and math.abs(myHrp.Position.X) > 25000 then
+                    elseif myHrp and math.abs(myHrp.Position.X) > GameDetection.Constants.RaidCoordThreshold then
                         inRaid = true
                     elseif #raidIslands > 0 and myHrp then
                         for _, ri in ipairs(raidIslands) do
@@ -4363,14 +5152,22 @@ task.spawn(function()
                     end
 
                     if inRaid then
+                        if not RaidCycle.wasInRaid then
+                            RaidCycle.wasInRaid = true
+                            RaidCycle.preRaidFrags = getDataVal("Fragments", 0)
+                            notify("Raid Started", Config.SelectedRaid .. " Raid started!")
+                        end
+                        RaidCycle.state = "IN_RAID"
+
                         -- Strictly pick enemies INSIDE our own raid instance (never open-world or other-party raids!)
-                        local raidTarget, bestDist = nil, math.huge
+                        local raidTarget, bestDist, raidEnemyCount = nil, math.huge, 0
                         local enemies = workspace:FindFirstChild("Enemies")
                         if enemies and myHrp then
                             for _, e in ipairs(enemies:GetChildren()) do
                                 local eHrp = e:FindFirstChild("HumanoidRootPart")
                                 local eHum = e:FindFirstChildOfClass("Humanoid")
-                                if eHrp and eHum and eHum.Health > 0 and math.abs(eHrp.Position.X) > 25000 then
+                                if eHrp and eHum and eHum.Health > 0 and math.abs(eHrp.Position.X) > GameDetection.Constants.RaidCoordThreshold then
+                                    raidEnemyCount = raidEnemyCount + 1
                                     local d = (eHrp.Position - myHrp.Position).Magnitude
                                     if d <= 3500 and d < bestDist then
                                         bestDist = d
@@ -4379,6 +5176,8 @@ task.spawn(function()
                                 end
                             end
                         end
+                        RaidCycle.enemiesRemaining = raidEnemyCount
+                        RaidCycle.currentTarget = raidTarget and raidTarget.Name or "None"
 
                         if raidTarget and raidTarget:FindFirstChild("HumanoidRootPart") then
                             raidFastTick = true
@@ -4399,7 +5198,7 @@ task.spawn(function()
                                 for _, re in ipairs(enemies:GetChildren()) do
                                     local reHrp = re:FindFirstChild("HumanoidRootPart")
                                     local reHum = re:FindFirstChildOfClass("Humanoid")
-                                    local busy = re:FindFirstChild("Busy")
+                                    local busy = re:FindFirstChild(GameDetection.Constants.BusyFlag)
                                     if reHrp and reHum and reHum.Health > 0 and busy and busy:IsA("BoolValue") and busy.Value == true then
                                         if (reHrp.Position - groundPos).Magnitude <= 50 then
                                             mobCasting = true
@@ -4438,18 +5237,56 @@ task.spawn(function()
                             statusText = "Raid: Waiting for wave..."
                         end
                     else
-                        -- Outside Raid: Buy chip (Lv.1100+), bypass 2h cooldown via physical fruit trade, unequip chip, enter Raid Tube/Platform
+                        -- [NEW v2] COLLECTING transition when exiting a raid
+                        if RaidCycle.wasInRaid then
+                            RaidCycle.wasInRaid = false
+                            RaidCycle.state = "COLLECTING"
+                            RaidCycle.enemiesRemaining = 0
+                            RaidCycle.currentTarget = "None"
+                            local curFrags = getDataVal("Fragments", 0)
+                            local delta = (RaidCycle.preRaidFrags and curFrags > RaidCycle.preRaidFrags) and (curFrags - RaidCycle.preRaidFrags) or 0
+                            if delta > 0 then
+                                SessionStats.raidsCompleted = SessionStats.raidsCompleted + 1
+                                SessionStats.fragmentsGained = SessionStats.fragmentsGained + delta
+                                SessionStats.consecutiveRaidFails = 0
+                                SessionStats.raidWorkedBefore = true
+                                notify("Raid Complete!", string.format("+%d Fragments (Total: +%d)", delta, SessionStats.fragmentsGained))
+                            else
+                                SessionStats.failedRaids = SessionStats.failedRaids + 1
+                                SessionStats.consecutiveRaidFails = SessionStats.consecutiveRaidFails + 1
+                                if SessionStats.consecutiveRaidFails >= 3 then
+                                    local waits = {120, 300, 600}
+                                    local idx = math.min(SessionStats.consecutiveRaidFails - 2, 3)
+                                    SessionStats.raidBackoffUntil = os.clock() + waits[idx]
+                                    Config.AutoKenHaki = true
+                                    Config.AutoDodge = true
+                                    if SessionStats.raidWorkedBefore then
+                                        warn("BloxFruits likely updated — re-verify remote commands")
+                                        logError("UpdateResilience", "BloxFruits likely updated — re-verify remote commands")
+                                    end
+                                    notify("Raid Recovery", string.format("3x consecutive fails -> backing off %ds & enabling safest mode.", waits[idx]))
+                                end
+                            end
+                            if Config.AutoAwaken then
+                                safeInvokeCommF("Awakener", GameDetection.Constants.CommAwaken, "Awaken")
+                            end
+                        end
+
+                        -- [NEW v2] PREPARING: Check chip & MaxChipsToBuy
+                        RaidCycle.state = "PREPARING"
                         local lvl = getDataVal("Level", 1)
-                        local chip = findOwnedToolByName("Microchip")
+                        local chip = findOwnedToolByName(GameDetection.Constants.ChipName)
                         if chip and myHum and chip.Parent == LocalPlayer.Character then
                             pcall(function() myHum:UnequipTools() end)
                         end
-                        if not chip and lvl >= 1100 and (os.clock() - (getgenv()._lastRaidChipTry or 0)) >= 4 then
+                        if not chip and lvl >= 1100 and SessionStats.chipsBought < (Config.MaxChipsToBuy or 5) and (os.clock() - (getgenv()._lastRaidChipTry or 0)) >= 4 then
                             getgenv()._lastRaidChipTry = os.clock()
-                            local okBuy, resBuy = pcall(function() return CommF_:InvokeServer("RaidsNpc", "Select", Config.SelectedRaid) end)
-                            task.wait(0.2)
-                            chip = findOwnedToolByName("Microchip")
-                            if not chip then
+                            local okBuy, resBuy = safeInvokeCommF("RaidsNpc", GameDetection.Constants.CommSelectRaid, "Select", Config.SelectedRaid)
+                            task.wait(rand(0.18, 0.3))
+                            chip = findOwnedToolByName(GameDetection.Constants.ChipName)
+                            if chip then
+                                SessionStats.chipsBought = SessionStats.chipsBought + 1
+                            else
                                 getgenv()._raidChipCooldownMsg = (type(resBuy) == "string" and resBuy ~= "") and resBuy or nil
                                 -- Bypass 2-hour Beli/Frag cooldown by trading a physical fruit (Backpack or cheap Inventory fruit)
                                 local physFruit = nil
@@ -4465,7 +5302,7 @@ task.spawn(function()
                                 end
                                 if not physFruit then
                                     local isAdv = (Config.SelectedRaid == "Phoenix" or Config.SelectedRaid == "Dough")
-                                    local okInv, inv = pcall(function() return CommF_:InvokeServer("getInventory") end)
+                                    local okInv, inv = safeInvokeCommF("Inventory", GameDetection.Constants.CommInventory)
                                     if okInv and type(inv) == "table" then
                                         local bestF, bestVal = nil, math.huge
                                         for _, it in ipairs(inv) do
@@ -4477,8 +5314,8 @@ task.spawn(function()
                                             end
                                         end
                                         if bestF then
-                                            pcall(function() CommF_:InvokeServer("LoadFruit", bestF) end)
-                                            task.wait(0.25)
+                                            safeInvokeCommF("LoadFruit", GameDetection.Constants.CommLoadFruit, bestF)
+                                            task.wait(rand(0.22, 0.35))
                                             for _, cont in ipairs({LocalPlayer.Character, LocalPlayer:FindFirstChild("Backpack")}) do
                                                 if cont then
                                                     for _, t in ipairs(cont:GetChildren()) do
@@ -4495,8 +5332,8 @@ task.spawn(function()
                                 if not physFruit and not (Config.SelectedRaid == "Phoenix" or Config.SelectedRaid == "Dough") and getDataVal("Beli", 0) >= 250000 then
                                     if (os.clock() - (getgenv()._lastRaidGachaTry or 0)) >= 15 then
                                         getgenv()._lastRaidGachaTry = os.clock()
-                                        pcall(function() CommF_:InvokeServer("Cousin", "Buy") end)
-                                        task.wait(0.35)
+                                        safeInvokeCommF("Cousin", GameDetection.Constants.CommCousin, "Buy")
+                                        task.wait(rand(0.3, 0.45))
                                         for _, cont in ipairs({LocalPlayer.Character, LocalPlayer:FindFirstChild("Backpack")}) do
                                             if cont then
                                                 for _, t in ipairs(cont:GetChildren()) do
@@ -4512,20 +5349,44 @@ task.spawn(function()
                                 if physFruit and myHum then
                                     if physFruit.Parent ~= LocalPlayer.Character then
                                         pcall(function() myHum:EquipTool(physFruit) end)
-                                        task.wait(0.15)
+                                        task.wait(rand(0.12, 0.22))
                                     end
-                                    pcall(function() CommF_:InvokeServer("RaidsNpc", "Select", Config.SelectedRaid) end)
-                                    task.wait(0.2)
-                                    chip = findOwnedToolByName("Microchip")
-                                    if chip then getgenv()._raidChipCooldownMsg = nil end
+                                    safeInvokeCommF("RaidsNpc", GameDetection.Constants.CommSelectRaid, "Select", Config.SelectedRaid)
+                                    task.wait(rand(0.18, 0.3))
+                                    chip = findOwnedToolByName(GameDetection.Constants.ChipName)
+                                    if chip then
+                                        getgenv()._raidChipCooldownMsg = nil
+                                        SessionStats.chipsBought = SessionStats.chipsBought + 1
+                                    end
                                 elseif getgenv()._raidChipCooldownMsg and (os.clock() - (getgenv()._lastRaidCdNotify or 0)) >= 20 then
                                     getgenv()._lastRaidCdNotify = os.clock()
-                                    notify("Raid Cooldown", "Server 2h chip cooldown active (no spare physical fruit). Waiting in Raid Tube for host or fruit.")
+                                    notify("Chips Low / Cooldown", "Server 2h chip cooldown active (no spare fruit). Running filler/waiting.")
                                 end
-                            else
-                                getgenv()._raidChipCooldownMsg = nil
                             end
                         end
+
+                        -- [NEW v2] COOLDOWN_WAIT: Filler activity + Idle Micro-Movements
+                        if not chip and getgenv()._raidChipCooldownMsg then
+                            RaidCycle.state = "COOLDOWN_WAIT"
+                            if Config.IdleMicroMove and myHrp and math.random() < 0.2 then
+                                myHrp.CFrame = myHrp.CFrame * CFrame.new(rand(-1.2, 1.2), 0, rand(-1.2, 1.2))
+                                if workspace.CurrentCamera then
+                                    workspace.CurrentCamera.CFrame = workspace.CurrentCamera.CFrame * CFrame.Angles(0, math.rad(rand(-8, 8)), 0)
+                                end
+                            end
+                            if Config.RaidFillerActivity == "Melee Farm" or Config.RaidFillerActivity == "Fragment Farm" then
+                                local fillerMob = findNearestEnemy(nil)
+                                if fillerMob and fillerMob:FindFirstChild("HumanoidRootPart") and math.abs(fillerMob.HumanoidRootPart.Position.X) < GameDetection.Constants.RaidCoordThreshold then
+                                    statusText = "Raid Cooldown Filler: " .. fillerMob.Name
+                                    if tweenTo(CFrame.new(fillerMob.HumanoidRootPart.Position + Vector3.new(0, Config.FarmHeight, 0))) then
+                                        attackTarget(fillerMob)
+                                    end
+                                end
+                            end
+                        else
+                            RaidCycle.state = "TRAVELING"
+                        end
+
                         local lobbyPos = (detectedRegion == 3) and Vector3.new(-5017, 314, -2823) or Vector3.new(-6520, 317, -4654)
                         local map = workspace:FindFirstChild("Map")
                         local r2 = map and map:FindFirstChild("CircleIsland") and map.CircleIsland:FindFirstChild("RaidSummon2")
@@ -4535,13 +5396,12 @@ task.spawn(function()
                         if chip then
                             statusText = "Raid: Chip Ready -> Starting in Tube"
                         elseif getgenv()._raidChipCooldownMsg then
-                            statusText = "Raid: 2h Cooldown (Need Fruit / Host)"
+                            statusText = "Raid: 2h Cooldown (" .. tostring(Config.RaidFillerActivity) .. ")"
                         else
                             statusText = (lvl >= 1100 and ("Raid: Buying " .. Config.SelectedRaid .. " Chip") or "Raid: Waiting in Tube for Host (Lv.700+)")
                         end
-                        if tweenTo(CFrame.new(lobbyPos)) and chip then
+                        if chip and tweenTo(CFrame.new(lobbyPos)) then
                             local _, lHrp = getChar()
-                            -- Touch the Raid Tube / Pad so the server registers us inside before clicking Start
                             if detectedRegion == 2 and r2 and lHrp and firetouchinterest then
                                 for _, tubeName in ipairs({"MainRaid", "Raid1", "Raid2", "Raid3"}) do
                                     local tube = r2:FindFirstChild(tubeName)
@@ -4552,8 +5412,7 @@ task.spawn(function()
                                     end
                                 end
                             end
-                            task.wait(0.15)
-                            -- Trigger Raid Start Button (RaidSummon2.Button.Main or CastleOnTheSea start button)
+                            task.wait(rand(0.14, 0.25))
                             local startBtn = r2 and r2:FindFirstChild("Button") and r2.Button:FindFirstChild("Main")
                             local cd = startBtn and startBtn:FindFirstChildOfClass("ClickDetector")
                             if cd and type(fireclickdetector) == "function" then
@@ -4571,10 +5430,16 @@ task.spawn(function()
                             end
                         end
                     end
-                    if not inRaid and os.clock() - (getgenv()._lastAwakenCheck or 0) >= 5 then
+                    if not inRaid and Config.AutoAwaken and os.clock() - (getgenv()._lastAwakenCheck or 0) >= 5 then
                         getgenv()._lastAwakenCheck = os.clock()
-                        pcall(function() CommF_:InvokeServer("Awakener", "Awaken") end)
+                        safeInvokeCommF("Awakener", GameDetection.Constants.CommAwaken, "Awaken")
                     end
+                end
+            else
+                if RaidCycle.state ~= "IDLE" then
+                    RaidCycle.state = "IDLE"
+                    RaidCycle.enemiesRemaining = 0
+                    RaidCycle.currentTarget = "None"
                 end
             end
 
@@ -5114,10 +5979,91 @@ if type(hookmetamethod) == "function" and not getgenv()._BloxMouseHookedV2 then
     end)
 end
 
+-- [NEW v2] Supervisor Pattern, 30s Session Heartbeat, 60s Auto-Save, Goal Monitor & Cleanup
+local Supervisor = {}
+function Supervisor:start(modName, fn)
+    task.spawn(function()
+        while alive do
+            local co = coroutine.create(fn)
+            local ok, err = coroutine.resume(co)
+            if not ok then
+                logError(modName, tostring(err))
+                task.wait(rand(1.0, 2.5))
+            else
+                if not alive then break end
+                task.wait(1)
+            end
+        end
+    end)
+end
+
+Supervisor:start("SessionHeartbeat_And_Goals", function()
+    local lastSaveAt = os.clock()
+    while alive do
+        -- 30s Session Heartbeat Snapshot
+        getgenv().BloxHubRuntime = {
+            timestamp = os.time(),
+            uptimeSeconds = math.floor(os.clock() - SessionStats.startTime),
+            raidState = RaidCycle.state,
+            enemiesRemaining = RaidCycle.enemiesRemaining,
+            currentTarget = RaidCycle.currentTarget,
+            mobsKilled = SessionStats.mobsKilled,
+            raidsCompleted = SessionStats.raidsCompleted,
+            fragmentsGained = SessionStats.fragmentsGained,
+            deaths = SessionStats.deaths,
+            failedRaids = SessionStats.failedRaids,
+            placeVersion = SessionStats.placeVersion,
+            degradedModules = degradedModules,
+        }
+        -- 60s Auto-Save Config
+        if os.clock() - lastSaveAt >= 60 then
+            lastSaveAt = os.clock()
+            saveConfig()
+        end
+        -- Goal Stop Conditions
+        if Config.GoalType == "N Raids" and SessionStats.raidsCompleted >= (Config.GoalValue or 10) then
+            stopAll("Goal Reached: " .. SessionStats.raidsCompleted .. " Raids")
+            notify("Session Goal Reached", "Completed " .. SessionStats.raidsCompleted .. " raids! Toggles disabled.")
+        elseif Config.GoalType == "N Fragments" and SessionStats.fragmentsGained >= (Config.GoalValue or 10) then
+            stopAll("Goal Reached: +" .. SessionStats.fragmentsGained .. " Frags")
+            notify("Session Goal Reached", "Gained +" .. SessionStats.fragmentsGained .. " fragments! Toggles disabled.")
+        elseif Config.GoalType == "Real-World Time (HH:MM)" and os.date("%H:%M") == tostring(Config.GoalTimeHHMM) then
+            stopAll("Goal Reached: " .. tostring(Config.GoalTimeHHMM))
+            notify("Session Goal Reached", "Reached target time " .. tostring(Config.GoalTimeHHMM) .. "!")
+        end
+        -- Optional Auto Next-Sea Progression (experimental, default OFF)
+        if Config.AutoNextSea then
+            local lv = getDataVal("Level", 1)
+            if detectedRegion == 1 and lv >= 700 and not Config.AutoSecondSea then
+                Config.AutoSecondSea = true
+                notify("Auto Next-Sea", "Lv.700+ detected: starting Sea 2 unlock quest.")
+            elseif detectedRegion == 2 and lv >= 1500 and not Config.AutoThirdSea then
+                Config.AutoThirdSea = true
+                notify("Auto Next-Sea", "Lv.1500+ detected: starting Sea 3 unlock quest.")
+            end
+        end
+        task.wait(30)
+    end
+end)
+
+-- [NEW v2] Auto-Resume After Rejoin
+if Config._AutoResumePending and Config.AutoResumeAfterRejoin then
+    Config._AutoResumePending = false
+    saveConfig()
+    task.defer(function()
+        task.wait(1.5)
+        for _, r in ipairs(toggleRefreshers) do pcall(r) end
+        notify("Session Restored", "Auto-resumed saved toggles after rejoin!")
+    end)
+end
+
 getgenv()._BloxHubCleanup = function()
     alive = false
     stopAll("Cleaned up")
     for _, c in ipairs(connections) do pcall(function() c:Disconnect() end) end
+    for _, c in ipairs(CleanupRegistry.conns) do pcall(function() c:Disconnect() end) end
+    for _, fn in ipairs(CleanupRegistry.fns) do pcall(fn) end
+    table.clear(MobRegistry)
     for _, h in pairs(espHighlights) do pcall(function() h:Destroy() end) end
     if ScreenGui then ScreenGui:Destroy() end
 end
