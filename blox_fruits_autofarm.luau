@@ -4393,9 +4393,26 @@ task.spawn(function()
                             end
                             local groundPos = getSafeGroundPos(centerPos)
                             local _, _, rHum = getChar()
+                            local mobCasting = false
+                            if enemies then
+                                for _, re in ipairs(enemies:GetChildren()) do
+                                    local reHrp = re:FindFirstChild("HumanoidRootPart")
+                                    local reHum = re:FindFirstChildOfClass("Humanoid")
+                                    local busy = re:FindFirstChild("Busy")
+                                    if reHrp and reHum and reHum.Health > 0 and busy and busy:IsA("BoolValue") and busy.Value == true then
+                                        if (reHrp.Position - groundPos).Magnitude <= 50 then
+                                            mobCasting = true
+                                            break
+                                        end
+                                    end
+                                end
+                            end
+                            if mobCasting then
+                                getgenv()._raidEvadeUntil = math.max(getgenv()._raidEvadeUntil or 0, os.clock() + 0.65)
+                            end
                             if rHum then
-                                if (getgenv()._lastRaidHP and rHum.Health < getgenv()._lastRaidHP) or (rHum.MaxHealth > 0 and rHum.Health < rHum.MaxHealth * 0.65) then
-                                    getgenv()._raidEvadeUntil = os.clock() + 1.0
+                                if (getgenv()._lastRaidHP and rHum.Health < getgenv()._lastRaidHP) or (rHum.MaxHealth > 0 and rHum.Health < rHum.MaxHealth * 0.75) then
+                                    getgenv()._raidEvadeUntil = os.clock() + 0.9
                                 end
                                 getgenv()._lastRaidHP = rHum.Health
                             end
@@ -4404,7 +4421,8 @@ task.spawn(function()
                             if tweenTo(CFrame.new(raidHover)) then
                                 Config.FastAttack = true
                                 Config.AutoHaki = true
-                                bringMobs(nil, groundPos, 1500)
+                                Config.AutoKenHaki = true
+                                bringMobs(nil, groundPos - Vector3.new(0, 1.5, 0), 1500)
                                 if not evading then
                                     attackTarget(raidTarget)
                                 end
