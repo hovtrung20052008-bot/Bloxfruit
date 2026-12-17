@@ -4381,33 +4381,14 @@ task.spawn(function()
 
                         if raidTarget and raidTarget:FindFirstChild("HumanoidRootPart") then
                             raidFastTick = true
-                            statusText = "Raid Combat (High Air): " .. raidTarget.Name
+                            statusText = "Raid Combat: " .. raidTarget.Name
                             local groundPos = getSafeGroundPos(raidTarget.HumanoidRootPart.Position)
-                            local highHover = ensureClearHoverPos(groundPos + Vector3.new(0, 60, 0))
-                            if tweenTo(CFrame.new(highHover)) then
+                            local raidHover = ensureClearHoverPos(groundPos + Vector3.new(0, Config.FarmHeight, 0))
+                            if tweenTo(CFrame.new(raidHover)) then
                                 Config.FastAttack = true
                                 Config.AutoHaki = true
-                                -- Bring all raid mobs (including the Boss) across the island together at groundPos
                                 bringMobs(nil, groundPos, 1500)
-                                -- Aim skills down at the ground stack from +60 studs high (safe from mob/boss skills)
-                                if os.clock() - (getgenv()._lastRaidSkillAt or 0) >= 0.8 then
-                                    getgenv()._lastRaidSkillAt = os.clock()
-                                    useFruitSkills(groundPos, nil, raidTarget.HumanoidRootPart)
-                                end
-                                -- Ultra-brief dip to +11 studs for 3 fast hits, then snap immediately back to +60 studs
-                                local _, rHrp = getChar()
-                                if rHrp then
-                                    rHrp.CFrame = CFrame.new(groundPos + Vector3.new(0, 11, 0))
-                                    for _ = 1, 3 do
-                                        if not alive or not Config.AutoRaid then break end
-                                        local rHum = raidTarget:FindFirstChildOfClass("Humanoid")
-                                        if not raidTarget.Parent or not rHum or rHum.Health <= 0 then break end
-                                        bringMobs(nil, groundPos, 1500)
-                                        attackTarget(raidTarget)
-                                        task.wait(0.01)
-                                    end
-                                    rHrp.CFrame = CFrame.new(highHover)
-                                end
+                                attackTarget(raidTarget)
                             end
                         elseif #raidIslands > 0 then
                             raidFastTick = true
